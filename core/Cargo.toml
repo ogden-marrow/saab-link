@@ -1,0 +1,8 @@
+[package]
+name = "saab-core"
+version = "0.1.0"
+edition = "2024"
+description = "Single-wire CAN decoding and the Bluetooth packet format, shared by the Pico and the laptop"
+
+[dependencies]
+heapless = "0.9"
