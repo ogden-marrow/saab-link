@@ -69,7 +69,7 @@ impl Receiver {
         Self { dominant: false, phase: 0, bits: BitDecoder::new() }
     }
 
-    #[inline]
+    #[inline(always)]
     pub fn push(&mut self, adc: u16) -> Option<Result<Frame, FrameError>> {
         let was_dominant = self.dominant;
         self.dominant = if was_dominant { adc > RECESSIVE_BELOW } else { adc >= DOMINANT_ABOVE };
@@ -83,27 +83,49 @@ impl Receiver {
 }
 
 /// Removes stuff bits and assembles frames from bus bits (`true` is recessive).
+///
+/// Sticks to 32-bit arithmetic: the Pico has a few hundred cycles per sample to spend here.
 struct BitDecoder {
     in_frame: bool,
     last: bool,
     run: u8,
-    /// Unstuffed bits so far, most significant first. The longest frame is 118 bits.
-    raw: u128,
+    /// Unstuffed bits so far.
     len: u8,
-    /// Total unstuffed bits including the CRC, once the header has told us.
-    expected: u8,
     crc: u16,
+    /// The most recent bits.
+    recent: u32,
+    id: u32,
+    extended: bool,
+    remote: bool,
+    /// Bits before the data, then data and CRC, once each is known.
+    header: u8,
+    end: u8,
+    data: [u8; 8],
 }
 
 impl BitDecoder {
     const fn new() -> Self {
-        Self { in_frame: false, last: false, run: 0, raw: 0, len: 0, expected: u8::MAX, crc: 0 }
+        Self {
+            in_frame: false,
+            last: false,
+            run: 0,
+            len: 0,
+            crc: 0,
+            recent: 0,
+            id: 0,
+            extended: false,
+            remote: false,
+            header: 19,
+            end: u8::MAX,
+            data: [0; 8],
+        }
     }
 
+    #[inline(always)]
     fn push(&mut self, bit: bool) -> Option<Result<Frame, FrameError>> {
         let run_before = self.run;
-        self.run = if bit == self.last { self.run.saturating_add(1) } else { 1 };
         let same = bit == self.last;
+        self.run = if same { self.run.saturating_add(1) } else { 1 };
         self.last = bit;
 
         if !self.in_frame {
@@ -121,42 +143,42 @@ impl BitDecoder {
             return None; // stuff bit
         }
         self.accept(bit);
-        if self.len < self.expected {
+        if self.len < self.end {
             return None;
         }
         self.in_frame = false;
         // Running the CRC over the message and its own CRC leaves zero.
-        Some(if self.crc == 0 { Ok(self.frame()) } else { Err(FrameError::Crc) })
+        Some(if self.crc == 0 {
+            let bytes = (self.end - self.header - 15) / 8;
+            Ok(Frame::new(self.id, self.extended, &self.data[..bytes as usize]))
+        } else {
+            Err(FrameError::Crc)
+        })
     }
 
+    #[inline(always)]
     fn accept(&mut self, bit: bool) {
-        self.raw = self.raw << 1 | bit as u128;
+        self.recent = self.recent << 1 | bit as u32;
         self.len += 1;
         self.crc = crc15(self.crc, bit);
-        // Header bits: SOF, 11 ID, RTR/SRR, IDE, then r0 + DLC, or 18 ID + RTR + r1 + r0 + DLC.
-        let extended = self.len >= 14 && self.field(13, 1) == 1;
-        let header = if extended { 39 } else { 19 };
-        if self.len == header {
-            let remote = self.field(if extended { 32 } else { 12 }, 1) == 1;
-            let dlc = self.field(header - 4, 4).min(8) as u8;
-            self.expected = header + if remote { 0 } else { dlc * 8 } + 15;
+        // SOF, 11 ID, RTR, IDE, r0, DLC; or SOF, 11 ID, SRR, IDE, 18 ID, RTR, r1, r0, DLC.
+        match self.len {
+            13 => (self.id, self.remote) = (self.recent >> 1 & 0x7FF, bit),
+            14 if bit => (self.extended, self.header) = (true, 39),
+            33 if self.extended => (self.id, self.remote) = (self.id << 18 | self.recent >> 1 & 0x3_FFFF, bit),
+            n if n == self.header => {
+                let bytes = if self.remote { 0 } else { (self.recent as u8 & 0xF).min(8) };
+                self.end = self.header + bytes * 8 + 15;
+            }
+            n if n > self.header && n <= self.end - 15 && (n - self.header).is_multiple_of(8) => {
+                self.data[((n - self.header) / 8 - 1) as usize] = self.recent as u8;
+            }
+            _ => {}
         }
-    }
-
-    /// `count` bits starting `from` bits after the start of the frame.
-    fn field(&self, from: u8, count: u8) -> u32 {
-        (self.raw >> (self.len - from - count)) as u32 & (u32::MAX >> (32 - count))
-    }
-
-    fn frame(&self) -> Frame {
-        let extended = self.field(13, 1) == 1;
-        let (id, header) =
-            if extended { (self.field(1, 11) << 18 | self.field(14, 18), 39) } else { (self.field(1, 11), 19) };
-        let bytes = (self.expected - header - 15) / 8;
-        Frame { id, extended, data: (0..bytes).map(|i| self.field(header + i * 8, 8) as u8).collect() }
     }
 }
 
+#[inline(always)]
 const fn crc15(crc: u16, bit: bool) -> u16 {
     let shifted = crc << 1 & 0x7FFF;
     if (crc >> 14 & 1 == 1) != bit { shifted ^ 0x4599 } else { shifted }

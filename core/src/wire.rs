@@ -3,8 +3,8 @@
 use crate::can::Frame;
 use heapless::Vec;
 
-/// Fits one notification at the 128-byte packet pool the firmware uses.
-pub const MAX_PACKET: usize = 100;
+/// Fits one notification in the 255-byte packet pool the firmware uses.
+pub const MAX_PACKET: usize = 240;
 pub const NAME: &str = "Saab Link";
 pub const SERVICE_UUID: &str = "5aab0001-9440-4c1a-8b1e-2008930d1a60";
 pub const STREAM_UUID: &str = "5aab0002-9440-4c1a-8b1e-2008930d1a60";

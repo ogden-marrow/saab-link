@@ -1,0 +1,12 @@
+[package]
+name = "saab-boot"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cortex-m = "0.7.7"
+cortex-m-rt = "0.7.5"
+embassy-boot-rp = "0.10"
+embassy-rp = { version = "0.10", features = ["rp2040", "critical-section-impl"] }
+embassy-sync = "0.9"
+embassy-time = "0.5"

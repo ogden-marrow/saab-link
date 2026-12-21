@@ -2,3 +2,19 @@
 name = "saab-link"
 version = "0.1.0"
 edition = "2024"
+description = "MCP server and tools for the Saab Link Pico"
+
+[dependencies]
+saab-core = { path = "../core" }
+anyhow = "1"
+btleplug = "0.13"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+futures = "0.3"
+object = { version = "0.37", default-features = false, features = ["read_core", "elf"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+rmcp = { version = "3", features = ["transport-io"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+uuid = "1"
