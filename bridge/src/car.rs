@@ -254,7 +254,7 @@ pub fn diagnose(before: &Status, now: &Status) -> String {
     } else if now.bus_min_mv > 9000 {
         "Steady battery voltage and no data. The bus wire is probably in OBD pin 16 instead of pin 1.".into()
     } else if now.bus_min_mv > 1000 {
-        "The Pico's input is floating: the 20k resistor to ground is not connected.".into()
+        "The Pico's input is floating: the two 10k resistors do not reach ground.".into()
     } else if now.bus_max_mv > 2300 {
         "The bus is active but nothing decodes. It may not be the body bus: check it is OBD pin 1.".into()
     } else if now.bus_max_mv > 500 {

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 850" font-family="Inter,Segoe UI,Helvetica,Arial,sans-serif"><rect width="1120" height="850" fill="#fff"/>
 <text x="40" y="44" font-size="28" text-anchor="start" fill="#1c2330" font-weight="700">Saab Link: listen-only hookup</text>
-<text x="40" y="72" font-size="16" text-anchor="start" fill="#4b5565" font-weight="400">One Pico WH, two resistors, four jumper wires. Powered by USB. It cannot send anything to the car.</text>
+<text x="40" y="72" font-size="16" text-anchor="start" fill="#4b5565" font-weight="400">One Pico WH, three resistors, four jumper wires. Powered by USB. It cannot send anything to the car.</text>
 <rect x="126.8" y="120" width="448.4" height="704" rx="10" fill="#f3f1ea" stroke="#c9c4b5"/>
 <rect x="332" y="130" width="38" height="682" fill="#e4e0d4"/>
 <line x1="140.8" x2="140.8" y1="144" y2="798" stroke="#3b6fd4" stroke-width="2"/>
@@ -485,14 +485,6 @@
 <rect x="59.3333" y="-8" width="4" height="16" fill="#e8c61c"/>
 <rect x="72" y="-8" width="4" height="16" fill="#c9a227"/>
 </g>
-<g transform="translate(472 658) rotate(0)"><line x2="57.2" stroke="#777" stroke-width="3"/><rect x="10.6" y="-8" width="36" height="16" rx="6" fill="#e3c79a" stroke="#a58958"/>
-<rect x="15.6" y="-8" width="4" height="16" fill="#c8281e"/>
-<rect x="22.9333" y="-8" width="4" height="16" fill="#111"/>
-<rect x="30.2667" y="-8" width="4" height="16" fill="#e8821c"/>
-<rect x="37.6" y="-8" width="4" height="16" fill="#c9a227"/>
-</g>
-<circle cx="472" cy="658" r="6" fill="#777" stroke="#fff" stroke-width="1.5"/>
-<circle cx="529.2" cy="658" r="6" fill="#777" stroke="#fff" stroke-width="1.5"/>
 <circle cx="428" cy="658" r="6" fill="#777" stroke="#fff" stroke-width="1.5"/>
 <circle cx="428" cy="768" r="6" fill="#777" stroke="#fff" stroke-width="1.5"/>
 <text x="690" y="150" font-size="18" text-anchor="start" fill="#1c2330" font-weight="700">Wires</text>
@@ -506,7 +498,8 @@
 <text x="738" y="264" font-size="15" text-anchor="start" fill="#1c2330" font-weight="400"><tspan font-weight="700">Car bus</tspan>: j29 to OBD pin 1</text>
 <text x="690" y="312" font-size="18" text-anchor="start" fill="#1c2330" font-weight="700">Resistors</text>
 <text x="690" y="340" font-size="15" text-anchor="start" fill="#1c2330" font-weight="400"><tspan font-weight="700">100 kΩ</tspan>: h24 to h29</text>
-<text x="690" y="366" font-size="15" text-anchor="start" fill="#1c2330" font-weight="400"><tspan font-weight="700">20 kΩ</tspan>: j24 to the blue rail</text>
+<text x="690" y="366" font-size="15" text-anchor="start" fill="#1c2330" font-weight="400"><tspan font-weight="700">10 kΩ</tspan>: g24 to g26</text>
+<text x="690" y="392" font-size="15" text-anchor="start" fill="#1c2330" font-weight="400"><tspan font-weight="700">10 kΩ</tspan>: j26 to the blue rail</text>
 <path d="M690 460 H1080 L1050 610 H720 Z" fill="#2a2f38" stroke="#11151b" stroke-width="3"/>
 <rect x="729" y="489" width="18" height="26" rx="3" fill="#2f6fdb" stroke="#aab"/>
 <text x="738" y="507" font-size="12" text-anchor="middle" fill="#fff" font-weight="700">1</text>
@@ -546,8 +539,15 @@
 <circle cx="529.2" cy="504" r="6" fill="#22262e" stroke="#fff" stroke-width="1.5"/>
 <text x="885" y="640" font-size="15" text-anchor="middle" fill="#1c2330" font-weight="700">The car's OBD-II socket as you look at it, wide side up</text>
 <text x="885" y="664" font-size="15" text-anchor="middle" fill="#b3261e" font-weight="700">Pin 16 is always live at 12 V. Do not touch it.</text>
-<text x="690" y="706" font-size="14" text-anchor="start" fill="#4b5565" font-weight="400">No 20 kΩ in the bag? Use two 10 kΩ instead:</text>
-<text x="690" y="727" font-size="14" text-anchor="start" fill="#4b5565" font-weight="400">one from g24 to g26, the other from j26 to the blue rail.</text>
 <text x="690" y="756" font-size="14" text-anchor="start" fill="#4b5565" font-weight="400">Go by the value printed on each bag: colour bands differ</text>
 <text x="690" y="777" font-size="14" text-anchor="start" fill="#4b5565" font-weight="400">between four-band and five-band resistors.</text>
+<g transform="translate(406 658) rotate(90)"><line x2="44" stroke="#777" stroke-width="3"/><rect x="8" y="-8" width="28" height="16" rx="6" fill="#e3c79a" stroke="#a58958"/><rect x="12" y="-8" width="3.5" height="16" fill="#6b3f1d"/><rect x="17.3333" y="-8" width="3.5" height="16" fill="#111"/><rect x="22.6667" y="-8" width="3.5" height="16" fill="#e8821c"/><rect x="28" y="-8" width="3.5" height="16" fill="#c9a227"/></g>
+<g transform="translate(472 702) rotate(0)"><line x2="57.2" stroke="#777" stroke-width="3"/><rect x="11.6" y="-8" width="34" height="16" rx="6" fill="#e3c79a" stroke="#a58958"/><rect x="15.6" y="-8" width="3.5" height="16" fill="#6b3f1d"/><rect x="22.9333" y="-8" width="3.5" height="16" fill="#111"/><rect x="30.2667" y="-8" width="3.5" height="16" fill="#e8821c"/><rect x="37.6" y="-8" width="3.5" height="16" fill="#c9a227"/></g>
+<circle cx="406" cy="658" r="5" fill="#777" stroke="#fff" stroke-width="1.5"/>
+<circle cx="406" cy="702" r="5" fill="#777" stroke="#fff" stroke-width="1.5"/>
+<circle cx="472" cy="702" r="5" fill="#777" stroke="#fff" stroke-width="1.5"/>
+<circle cx="529.2" cy="702" r="5" fill="#777" stroke="#fff" stroke-width="1.5"/>
+<text x="392" y="684" font-size="12" font-weight="700" text-anchor="end" fill="#1c2330">10 kΩ</text>
+<text x="442" y="740" font-size="12" font-weight="700" text-anchor="start" fill="#1c2330">100 kΩ</text>
+<text x="500" y="690" font-size="12" font-weight="700" text-anchor="middle" fill="#1c2330">10 kΩ</text>
 </svg>

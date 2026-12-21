@@ -2,7 +2,7 @@
 
 ![Breadboard wiring](wiring.svg)
 
-You need the Pico WH, the breadboard, one 100 kΩ resistor, one 20 kΩ resistor (or two 10 kΩ), four
+You need the Pico WH, the breadboard, one 100 kΩ resistor, two 10 kΩ resistors, four
 jumper wires, and USB power: the laptop or a power bank.
 
 ## On the bench
@@ -15,11 +15,12 @@ jumper wires, and USB power: the laptop or a power bank.
    | Black wire | j8 (AGND, Pico pin 33) | blue rail on the right |
    | Yellow wire | j10 (GP26, Pico pin 31) | i24 |
    | 100 kΩ | h24 | h29 |
-   | 20 kΩ | j24 | the same blue rail |
+   | First 10 kΩ | g24 | g26 |
+   | Second 10 kΩ | j26 | the same blue rail |
 
-   With two 10 kΩ instead of the 20 kΩ: one from g24 to g26, the other from j26 to the blue rail.
+   The 100 kΩ must be the one between rows 24 and 29: it protects the Pico and the car.
 3. Some breadboards split the rails halfway. If the blue line has a gap, bridge it with a wire.
-4. Plug in USB. `link_status` should now report a bus voltage near 0 V. "Floating" means the 20 kΩ or the
+4. Plug in USB. `link_status` should now report a bus voltage near 0 V. "Floating" means a 10 kΩ or the
    black wire is not making contact.
 
 ## In the car
@@ -45,6 +46,6 @@ sending to the car. If pin 1's wire touches 12 V, the resistors keep the Pico's 
 | `link_status` says | Check |
 |---|---|
 | Not connected to the Pico | USB power, Bluetooth on, distance |
-| Floating | The 20 kΩ and the black wire at j8 |
+| Floating | Both 10 kΩ and the black wire at j8 |
 | Bus voltage stays near 0 V | Ignition on, pin 1 contact, the 100 kΩ |
 | Only corrupted messages | Ground at pin 5 |
