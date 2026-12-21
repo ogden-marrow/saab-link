@@ -7,15 +7,23 @@ fn elf(segments: &[(u32, &[u8])]) -> Vec<u8> {
     let word = |v: u32, o: &mut Vec<u8>| o.extend(v.to_le_bytes());
     half(2, &mut out);
     half(40, &mut out);
-    for v in [1, 0, 52, 0, 0] { word(v, &mut out) }
-    for v in [52, 32, segments.len() as u16, 40, 0, 0] { half(v, &mut out) }
+    for v in [1, 0, 52, 0, 0] {
+        word(v, &mut out)
+    }
+    for v in [52, 32, segments.len() as u16, 40, 0, 0] {
+        half(v, &mut out)
+    }
     let mut at = 52 + 32 * segments.len() as u32;
     for (addr, data) in segments {
         // virtual address differs from the load address, as it does for .data
-        for v in [1, at, 0x2000_0000, *addr, data.len() as u32, data.len() as u32, 5, 4] { word(v, &mut out) }
+        for v in [1, at, 0x2000_0000, *addr, data.len() as u32, data.len() as u32, 5, 4] {
+            word(v, &mut out)
+        }
         at += data.len() as u32;
     }
-    for (_, data) in segments { out.extend(*data) }
+    for (_, data) in segments {
+        out.extend(*data)
+    }
     out
 }
 

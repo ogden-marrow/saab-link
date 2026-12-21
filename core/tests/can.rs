@@ -2,9 +2,7 @@ use saab_core::can::*;
 
 /// Render bits as ADC samples: dominant (false) is a high bus voltage.
 fn samples(bits: &[bool], high_mv: u32, per_bit: usize) -> Vec<u16> {
-    bits.iter()
-        .flat_map(|&b| std::iter::repeat_n(bus_mv_to_adc(if b { 0 } else { high_mv }), per_bit))
-        .collect()
+    bits.iter().flat_map(|&b| std::iter::repeat_n(bus_mv_to_adc(if b { 0 } else { high_mv }), per_bit)).collect()
 }
 
 fn run(rx: &mut Receiver, samples: &[u16]) -> Vec<Result<Frame, FrameError>> {

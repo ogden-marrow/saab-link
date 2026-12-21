@@ -11,7 +11,10 @@ fn frames_round_trip() {
     let frames = [stamped(5, 0x320, &[1, 0, 0, 0, 0, 0]), stamped(6, 0x100, &[]), ext];
     let mut b = Batch::new(42);
     frames.iter().for_each(|f| assert!(b.push(f)));
-    assert_eq!(Packet::parse(b.bytes()), Some(Packet::Frames { seq: 42, frames: heapless::Vec::from_slice(&frames).unwrap() }));
+    assert_eq!(
+        Packet::parse(b.bytes()),
+        Some(Packet::Frames { seq: 42, frames: heapless::Vec::from_slice(&frames).unwrap() })
+    );
 }
 
 #[test]
@@ -19,7 +22,9 @@ fn a_full_batch_refuses_more_and_still_parses() {
     let f = stamped(1, 0x7FF, &[0xFF; 8]);
     let mut b = Batch::new(0);
     let mut n = 0;
-    while b.push(&f) { n += 1 }
+    while b.push(&f) {
+        n += 1
+    }
     assert!(n >= 5, "only {n} full frames fit");
     assert!(b.bytes().len() <= MAX_PACKET);
     let Some(Packet::Frames { frames, .. }) = Packet::parse(b.bytes()) else { panic!() };
@@ -30,7 +35,9 @@ fn a_full_batch_refuses_more_and_still_parses() {
 fn a_batch_of_empty_frames_fits_the_parser() {
     let mut b = Batch::new(0);
     let mut n = 0;
-    while b.push(&stamped(0, 0x100, &[])) { n += 1 }
+    while b.push(&stamped(0, 0x100, &[])) {
+        n += 1
+    }
     let Some(Packet::Frames { frames, .. }) = Packet::parse(b.bytes()) else { panic!() };
     assert_eq!(frames.len(), n);
 }

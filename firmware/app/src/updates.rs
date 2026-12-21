@@ -27,7 +27,7 @@ impl Updates {
     pub fn new(flash: Peri<'static, FLASH>) -> Self {
         let flash = Mutex::new(RefCell::new(Flash::new_blocking(flash)));
         let mut this = Self { flash, assembler: Assembler::new(), trial: false };
-        this.trial = this.updater(|u| u.get_state()) .is_ok_and(|s| s == State::Swap);
+        this.trial = this.updater(|u| u.get_state()).is_ok_and(|s| s == State::Swap);
         this
     }
 
@@ -58,8 +58,7 @@ impl Updates {
     /// Verify the image and mark it to run at the next restart.
     pub fn commit(&mut self, signature: &[u8; 64]) -> bool {
         let len = self.assembler.len();
-        let ok = self.assembler.complete()
-            && self.updater(|u| signed(u, len, signature) && u.mark_updated().is_ok());
+        let ok = self.assembler.complete() && self.updater(|u| signed(u, len, signature) && u.mark_updated().is_ok());
         if !ok {
             self.assembler = Assembler::new();
         }
@@ -97,13 +96,7 @@ type Updater<'a> = BlockingFirmwareUpdater<'a, Partition<'a>, Partition<'a>>;
 
 /// A fresh updater each time: it remembers the last sector it erased, which a restarted transfer
 /// must erase again.
-fn with_updater<R>(
-    flash: &Mutex<NoopRawMutex, RefCell<PicoFlash>>,
-    f: impl FnOnce(&mut Updater<'_>) -> R,
-) -> R {
+fn with_updater<R>(flash: &Mutex<NoopRawMutex, RefCell<PicoFlash>>, f: impl FnOnce(&mut Updater<'_>) -> R) -> R {
     let mut aligned = AlignedBuffer([0; 1]);
-    f(&mut BlockingFirmwareUpdater::new(
-        FirmwareUpdaterConfig::from_linkerfile_blocking(flash, flash),
-        &mut aligned.0,
-    ))
+    f(&mut BlockingFirmwareUpdater::new(FirmwareUpdaterConfig::from_linkerfile_blocking(flash, flash), &mut aligned.0))
 }

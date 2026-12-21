@@ -40,17 +40,10 @@ pub struct Status {
 impl Status {
     pub fn to_bytes(&self) -> [u8; 29] {
         let mut out = [STATUS; 29];
-        let fields = [
-            self.uptime_ms,
-            self.frames,
-            self.errors,
-            self.dropped,
-            self.overruns,
-            self.bus_min_mv,
-            self.bus_max_mv,
-        ];
-        for (chunk, value) in out[1..].chunks_exact_mut(4).zip(fields) {
-            chunk.copy_from_slice(&value.to_le_bytes());
+        let fields =
+            [self.uptime_ms, self.frames, self.errors, self.dropped, self.overruns, self.bus_min_mv, self.bus_max_mv];
+        for (chunk, value) in out[1..].as_chunks_mut().0.iter_mut().zip(fields) {
+            *chunk = value.to_le_bytes();
         }
         out
     }
@@ -83,9 +76,13 @@ impl Batch {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant, reason = "no allocator here, and packets are short-lived")]
 pub enum Packet {
     /// `seq` goes up by one per packet, so a gap means lost notifications.
-    Frames { seq: u8, frames: Vec<Stamped, MAX_FRAMES> },
+    Frames {
+        seq: u8,
+        frames: Vec<Stamped, MAX_FRAMES>,
+    },
     Status(Status),
 }
 

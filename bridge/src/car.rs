@@ -42,10 +42,9 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
             gauge("road speed", format!("{:.1} km/h", be(3) as f32 / 10.0)),
             flag("check engine light", d[5] & 1 != 0, "on", "off"),
         ],
-        (0x320, 6..) => vec![
-            state("driver lock state", &(d[0] & 3).to_string()),
-            fault("driver door module", d[5] & 0x40 != 0),
-        ],
+        (0x320, 6..) => {
+            vec![state("driver lock state", &(d[0] & 3).to_string()), fault("driver door module", d[5] & 0x40 != 0)]
+        }
         (0x330, 2..) => vec![
             state("passenger lock state", &(d[1] >> 4 & 3).to_string()),
             fault("passenger door module", d[0] & 0x02 != 0),
@@ -64,13 +63,11 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
         }
         (0x445, 2..) => vec![gauge("outside temperature", format!("{:.1} °C", d[1] as f32 / 2.0 - 40.0))],
         (0x481, 1..) => vec![state("alarm or body sensor status", &hex(&d[..1]))],
-        (0x490, 1..) => {
-            ["driver door", "passenger door", "rear left door", "rear right door", "trunk", "hood"]
-                .iter()
-                .enumerate()
-                .map(|(bit, name)| flag(*name, d[0] >> bit & 1 != 0, "open", "closed"))
-                .collect()
-        }
+        (0x490, 1..) => ["driver door", "passenger door", "rear left door", "rear right door", "trunk", "hood"]
+            .iter()
+            .enumerate()
+            .map(|(bit, name)| flag(*name, d[0] >> bit & 1 != 0, "open", "closed"))
+            .collect(),
         (0x570..=0x582, 1..) => match module_health_name(id) {
             Some(name) if d[0] >> 5 == 1 => vec![state(name, "ok")],
             Some(name) => vec![state(name, &format!("reports state {}", d[0] >> 5))],
@@ -155,7 +152,11 @@ impl Car {
                 if m.data != data {
                     for (old, new) in decode(id, &m.data).into_iter().zip(decode(id, data)) {
                         if !new.gauge && old.value != new.value {
-                            push(&mut self.events, EVENTS, Event { ms: s.ms, name: new.name, from: old.value, to: new.value });
+                            push(
+                                &mut self.events,
+                                EVENTS,
+                                Event { ms: s.ms, name: new.name, from: old.value, to: new.value },
+                            );
                         }
                     }
                     m.data = data.to_vec();
@@ -186,8 +187,9 @@ impl Car {
 
     /// What happened in the last `window_ms`, leaving out bits that were already changing in the
     /// same length of time before it. Earliest first.
-    pub fn changes(&self, window_ms: u32) -> Vec<Change> {
-        let start = self.now_ms().saturating_sub(window_ms);
+    /// `now` is on the Pico's clock, because a sleeping bus sends nothing to tell the time by.
+    pub fn changes(&self, now: u32, window_ms: u32) -> Vec<Change> {
+        let start = now.saturating_sub(window_ms);
         let baseline = start.saturating_sub(window_ms);
         #[derive(Default)]
         struct Track {
@@ -245,7 +247,10 @@ pub fn diagnose(before: &Status, now: &Status) -> String {
     let mut text = if frames > 0 && frames >= errors {
         format!("Receiving the car: {frames} messages, {errors} corrupted since the previous report.")
     } else if frames + errors > 0 {
-        format!("Signal present but mostly corrupted ({errors} of {}). Check the ground wire and resistors.", frames + errors)
+        format!(
+            "Signal present but mostly corrupted ({errors} of {}). Check the ground wire and resistors.",
+            frames + errors
+        )
     } else if now.bus_min_mv > 9000 {
         "Steady battery voltage and no data. The bus wire is probably in OBD pin 16 instead of pin 1.".into()
     } else if now.bus_min_mv > 1000 {

@@ -23,5 +23,7 @@ embassy-sync = "0.9"
 embassy-time = "0.5"
 heapless = "0.9"
 sha2 = { version = "0.10", default-features = false }
+# Not used directly: static_cell needs this feature on a chip without compare-and-swap.
+portable-atomic = { version = "1", features = ["critical-section"] }
 static_cell = "2"
 trouble-host = { version = "0.8", features = ["default-packet-pool-mtu-255"] }

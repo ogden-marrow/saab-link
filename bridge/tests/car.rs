@@ -20,7 +20,9 @@ fn decodes_ignition_and_battery() {
 
 #[test]
 fn decodes_each_opening() {
-    for (bit, name) in ["driver door", "passenger door", "rear left door", "rear right door", "trunk", "hood"].iter().enumerate() {
+    for (bit, name) in
+        ["driver door", "passenger door", "rear left door", "rear right door", "trunk", "hood"].iter().enumerate()
+    {
         assert_eq!(value(0x490, &[1 << bit, 0], name), "open");
         assert_eq!(value(0x490, &[0, 0], name), "closed");
     }
@@ -79,7 +81,7 @@ fn what_changed_ignores_bits_that_were_already_busy() {
         car.observe(f(i * 500, 0x520, &[0, 0, 0, 0, 0, i as u8 & 0x3F])); // the clock
         car.observe(f(i * 500, 0x7A0, &[if i < 20 { 0 } else { 0x04 }, 9])); // unknown, changes at 10 s
     }
-    let changes = car.changes(10_000);
+    let changes = car.changes(car.now_ms(), 10_000);
     let ids: Vec<_> = changes.iter().map(|c| c.id).collect();
     assert!(ids.contains(&0x7A0), "{changes:?}");
     let c = changes.iter().find(|c| c.id == 0x7A0).unwrap();
@@ -91,7 +93,15 @@ fn a_message_never_seen_before_counts_as_a_change() {
     let mut car = Car::default();
     car.observe(f(0, 0x060, &[0, 0, 0x7B]));
     car.observe(f(20_000, 0x7B0, &[1]));
-    assert_eq!(car.changes(5_000)[0].id, 0x7B0);
+    assert_eq!(car.changes(car.now_ms(), 5_000)[0].id, 0x7B0);
+}
+
+#[test]
+fn nothing_has_changed_lately_on_a_bus_that_went_to_sleep() {
+    let mut car = Car::default();
+    car.observe(f(1000, 0x490, &[0, 0]));
+    car.observe(f(2000, 0x490, &[1, 0]));
+    assert!(car.changes(60_000, 5_000).is_empty());
 }
 
 #[test]
@@ -105,7 +115,8 @@ fn restarting_the_pico_starts_a_fresh_history() {
 
 #[test]
 fn diagnosis_explains_common_wiring_mistakes() {
-    let s = |frames, errors, min, max| Status { frames, errors, bus_min_mv: min, bus_max_mv: max, ..Default::default() };
+    let s =
+        |frames, errors, min, max| Status { frames, errors, bus_min_mv: min, bus_max_mv: max, ..Default::default() };
     let say = |now: Status| diagnose(&Status::default(), &now);
     assert!(say(s(100, 0, 0, 4100)).contains("Receiving"));
     assert!(say(s(0, 0, 0, 40)).contains("asleep"));

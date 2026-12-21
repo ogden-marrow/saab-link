@@ -20,8 +20,8 @@ use embassy_time::{Duration, Instant, Timer, with_deadline};
 use heapless::Vec;
 use saab_core::update::{Command, Info};
 use saab_core::wire::{Batch, MAX_PACKET, NAME};
-use static_cell::StaticCell;
 use sampler::Frames;
+use static_cell::StaticCell;
 use trouble_host::prelude::*;
 use updates::Updates;
 
@@ -32,8 +32,7 @@ const TRIAL: Duration = Duration::from_secs(120);
 const BATCH_WAIT: Duration = Duration::from_millis(40);
 
 /// Survives a restart but not a power cut, so it shows whether the last run ended on purpose.
-const RUNNING: embassy_rp::pac::common::Reg<u32, embassy_rp::pac::common::RW> =
-    embassy_rp::pac::WATCHDOG.scratch0();
+const RUNNING: embassy_rp::pac::common::Reg<u32, embassy_rp::pac::common::RW> = embassy_rp::pac::WATCHDOG.scratch0();
 const RUNNING_MAGIC: u32 = 0x5AAB_0001;
 
 static CONNECTED: AtomicBool = AtomicBool::new(false);
@@ -146,8 +145,7 @@ async fn serve<C: Controller>(controller: C, mut updates: Updates, mut frames: F
     let mut address: [u8; 6] = updates.chip_id()[2..].try_into().unwrap();
     address[5] |= 0xC0; // marks a static random address
     let mut resources: HostResources<DefaultPacketPool, 1, 2> = HostResources::new();
-    let stack =
-        trouble_host::new(controller, &mut resources).set_random_address(Address::random(address)).build();
+    let stack = trouble_host::new(controller, &mut resources).set_random_address(Address::random(address)).build();
     let mut runner = stack.runner();
     let mut peripheral = stack.peripheral();
     let server = Server::new_with_config(GapConfig::Peripheral(PeripheralConfig {
@@ -194,10 +192,7 @@ async fn advertise<'v, 's, C: Controller>(
     let advertiser = peripheral
         .advertise(
             &Default::default(),
-            Advertisement::ConnectableScannableUndirected {
-                adv_data: &adv[..adv_len],
-                scan_data: &scan[..scan_len],
-            },
+            Advertisement::ConnectableScannableUndirected { adv_data: &adv[..adv_len], scan_data: &scan[..scan_len] },
         )
         .await?;
     Ok(advertiser.accept().await?.with_attribute_server(server)?)

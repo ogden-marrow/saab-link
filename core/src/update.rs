@@ -86,8 +86,13 @@ impl Assembler {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
-    Begin { len: u32, tag: [u8; 8] },
-    Commit { signature: [u8; 64] },
+    Begin {
+        len: u32,
+        tag: [u8; 8],
+    },
+    Commit {
+        signature: [u8; 64],
+    },
     Confirm,
     /// Generate bus traffic on the Pico's own input pin, to test it without a car.
     SelfTest(bool),
@@ -114,10 +119,9 @@ impl Command {
     pub fn parse(bytes: &[u8]) -> Option<Self> {
         let (&kind, rest) = bytes.split_first()?;
         Some(match (kind, rest.len()) {
-            (1, 12) => Self::Begin {
-                len: u32::from_le_bytes(rest[..4].try_into().ok()?),
-                tag: rest[4..].try_into().ok()?,
-            },
+            (1, 12) => {
+                Self::Begin { len: u32::from_le_bytes(rest[..4].try_into().ok()?), tag: rest[4..].try_into().ok()? }
+            }
             (2, 64) => Self::Commit { signature: rest.try_into().ok()? },
             (3, 0) => Self::Confirm,
             (4, 1) if rest[0] <= 1 => Self::SelfTest(rest[0] == 1),

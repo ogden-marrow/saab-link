@@ -97,7 +97,9 @@ impl Link {
     }
 
     pub async fn build(&self) -> Result<Build> {
-        let bytes = timeout(Duration::from_secs(5), self.pico.read(&self.info)).await.context("the Pico stopped answering")??;
+        let bytes = timeout(Duration::from_secs(5), self.pico.read(&self.info))
+            .await
+            .context("the Pico stopped answering")??;
         let info = Info::parse(&bytes).context("unreadable reply")?;
         Ok(Build { trial: info.trial, received: info.received, version: info.version.into() })
     }

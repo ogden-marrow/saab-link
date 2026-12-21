@@ -94,7 +94,10 @@ pub async fn interrupted_update(adapter: &Adapter, link: Link, image: &Image) ->
     let resumed = link.build().await?.received as usize;
     ensure!(resumed >= half, "the transfer restarted from {resumed} instead of {half}");
     let (link, build) = link.update(adapter, &image.bytes, &signing_key()?, |_| {}).await?;
-    Ok((link, format!("resumed at {resumed} bytes, now running {} after {} s", build.version, start.elapsed().as_secs())))
+    Ok((
+        link,
+        format!("resumed at {resumed} bytes, now running {} after {} s", build.version, start.elapsed().as_secs()),
+    ))
 }
 
 /// Install a build and never confirm it: the old one must come back by itself.
