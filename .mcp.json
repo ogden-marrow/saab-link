@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "saab": { "command": "${HOME}/.cargo/bin/saab-link" }
+  }
+}

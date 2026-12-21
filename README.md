@@ -11,14 +11,18 @@ It only listens. See [docs/SETUP.md](docs/SETUP.md) for wiring and [docs/TESTPLA
 | `firmware/` | Pico bootloader and application |
 | `bridge/` | Laptop side: MCP server, firmware updater, stress tests |
 
+Install the laptop side, then open this folder in Claude Code and approve the `saab` server:
+
 ```bash
-cargo build --release && claude mcp add saab -- "$PWD/target/release/saab-link"
+cargo install --path bridge
 ```
+
+Only one session can hold the Bluetooth connection at a time.
 
 ## Updating the Pico over Bluetooth
 
 ```bash
-cd firmware && cargo build --release && ../target/release/saab-link update target/thumbv6m-none-eabi/release/saab-app
+cd firmware && cargo build --release && saab-link update target/thumbv6m-none-eabi/release/saab-app
 ```
 
 Updates are signed with `~/.config/saab-link/signing.key`. A new build has two minutes to be confirmed by the
