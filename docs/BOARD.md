@@ -1,5 +1,7 @@
 # The board
 
+> [Rev B](REV_B.md) is the planned replacement. Rev A has not been built.
+
 A two-way OBD-II interface for the 2008 Saab 9-3. One ESP32-C6 runs both car buses, Bluetooth LE and Wi-Fi, with firmware
 that is entirely ours. Files are in `hardware/`. **Rev A: designed, not yet built or tested in the car.**
 

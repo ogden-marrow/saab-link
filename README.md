@@ -28,7 +28,7 @@ While it runs, http://localhost:9440 shows the car live. What each message means
 Rebuild it with `zcat recordings/*.log.gz | cargo run -- report docs/recordings.html`.
 
 Open questions from the car are in [docs/FINDINGS.md](docs/FINDINGS.md).
-The two-way board that replaces the Pico is in [docs/BOARD.md](docs/BOARD.md). It is designed but not yet built.
+The two-way board that replaces the Pico is specified in [docs/REV_B.md](docs/REV_B.md). An earlier, simpler design is in [docs/BOARD.md](docs/BOARD.md); it has not been built.
 
 ## Updating the Pico over Bluetooth
 
