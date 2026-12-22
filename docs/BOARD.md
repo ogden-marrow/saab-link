@@ -101,6 +101,9 @@ Quoted 2026-12-22: $84.88 for 5 boards with 2 assembled, before shipping. All 39
 
 ## Regenerating
 
+The router finds a different route each run, so check the result again before ordering. Lettering needs Comic Sans MS
+installed to regenerate; the board file stores it as shapes.
+
 ```bash
 python3 hardware/tools/schematic.py
 kicad-cli sch export netlist --format kicadsexpr -o /tmp/obd.net hardware/obd.kicad_sch

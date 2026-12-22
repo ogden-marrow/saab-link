@@ -109,6 +109,24 @@ def drop_edge_silk(fp):
             fp.Remove(it)
 
 
+def add_outlined(board, tx):
+    """Add text as filled shapes, grouped under its wording: the board then looks the same without the font installed."""
+    ps = pcbnew.SHAPE_POLY_SET()
+    tx.TransformTextToPolySet(ps, 0, pcbnew.FromMM(0.005), pcbnew.ERROR_INSIDE)
+    ps.Fracture()
+    g = pcbnew.PCB_GROUP(board)
+    g.SetName(tx.GetText())
+    board.Add(g)
+    for i in range(ps.OutlineCount()):
+        sh = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
+        sh.SetPolyShape(pcbnew.SHAPE_POLY_SET(ps.Outline(i)))
+        sh.SetFilled(True)
+        sh.SetWidth(0)
+        sh.SetLayer(tx.GetLayer())
+        board.Add(sh)
+        g.AddItem(sh)
+
+
 def main(netlist, path):
     comps, padnet = parse_netlist(netlist)
     if set(comps) != set(PLACE):
@@ -162,9 +180,10 @@ def main(netlist, path):
         t.SetLayer(pcbnew.B_SilkS if back else pcbnew.F_SilkS)
         t.SetMirrored(back)
         t.SetTextSize(pcbnew.VECTOR2I(pcbnew.FromMM(size), pcbnew.FromMM(size)))
-        t.SetTextThickness(pcbnew.FromMM(max(size * 0.15, 0.15)))
+        t.SetFontProp("Comic Sans MS")  # bold, so thin strokes print
+        t.SetBold(True)
         t.SetPosition(P(x, y))
-        board.Add(t)
+        add_outlined(board, t)
 
     def extra(lib, name, ref, x, y, net=None):
         fp = pcbnew.FootprintLoad(f"{FPDIR}/{lib}.pretty", name)
@@ -193,8 +212,8 @@ def main(netlist, path):
     for i, name in enumerate(J2_NAMES):
         text(name, J2_X + 3.5 * i, TERM_Y + 3.6, 0.8)
         text(name, J2_X + 3.5 * i, -14.0, 0.8, back=True)
-    text("SAAB LINK", 0, 17.0, 4.0, back=True)
-    text("REV A   ESP32-C6   BODY + ENGINE CAN", 0, 13.0, 1.2, back=True)
+    text("SAAB LINK", 0, 18.0, 4.0, back=True)
+    text("REV A   ESP32-C6   BODY + ENGINE CAN", 0, 14.2, 1.2, back=True)
     text("CAR CABLE", J1_X + 8.75, 11.2, 1.6, back=True)
     for s, x, y in (("RESET", -17.0, 23.8), ("BOOT", -17.0, 9.2), ("USB", -34.0, 20.0), ("BODY BUS", 21.0, 18.0), ("ENGINE BUS", 21.0, 4.8),
                     ("STATUS", -3.0, -22.0), ("BUS", 3.0, -22.0), ("120R", 30.0, -9.5)):
