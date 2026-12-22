@@ -97,7 +97,7 @@ Eight part types carry JLCPCB's extended-part fee: the module, both bus chips, t
 USB-C. The standard library has no ESP32, single-wire CAN chip, USB-C socket or suitable inductors. It does have a 3.3 V CAN chip and
 40 V regulators, but the ones here survive faults on the car's wiring that those may not.
 
-Quoted 2026-12-21 at $91.79 for 5 boards with 2 assembled, before shipping, with ten extended types. The current files need a new quote.
+Quoted 2026-12-22: $84.88 for 5 boards with 2 assembled, before shipping. All 39 part types were in stock.
 
 ## Regenerating
 
