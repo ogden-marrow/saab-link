@@ -56,6 +56,20 @@ On the processor (144-pin package, [datasheet](https://www.nxp.com/docs/en/data-
 and pin 74 beside them is ground. With the round pin 1 mark at the top left, they are on the right edge: 74 is second from the bottom, 75 third, 76 fourth.
 The debug signals are pins 77 to 79 and 81, reset is 92. Where TXD and RXD go from there is not traced yet.
 
+## Bench wiring for a Pico (draft, not tried)
+
+![Pico to CANdi wiring](wiring-candi.svg)
+
+| Pico | Goes to |
+|---|---|
+| Pin 1 (GP0, send) | CANdi RXD, connector pin not known yet |
+| Pin 2 (GP1, receive) | CANdi TXD, connector pin not known yet, through a 10k resistor, with 20k (two 10k in series) from GP1 to ground |
+| Pin 3 (ground) | OBD2 plug pin 5 and the supply's minus |
+
+The 12 V supply's plus goes to OBD2 plug pin 16. That is the standard OBD2 power pin, but we have not yet checked that the CANdi is powered from it.
+Measure both serial pins against ground with the CANdi powered and the Pico disconnected. If the send line sits above 3.3 V, or the CANdi
+does not hear the Pico, use a 5 V to 3.3 V level shifter instead: 5 V chips of this kind often need about 3.5 V to read a high.
+
 ## Messages (emulated)
 
 ```
