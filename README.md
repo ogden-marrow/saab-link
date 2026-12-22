@@ -22,6 +22,8 @@ Only one session can hold the Bluetooth connection at a time.
 While it runs, http://localhost:9440 shows the car live. What each message means is in
 [bridge/src/ibus.toml](bridge/src/ibus.toml), and every session is recorded in `~/.local/share/saab-link`.
 
+Open questions from the car are in [docs/FINDINGS.md](docs/FINDINGS.md).
+
 ## Updating the Pico over Bluetooth
 
 ```bash
