@@ -18,8 +18,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, oneshot};
 
 const INSTRUCTIONS: &str = "\
-Listens to the body bus of the owner's 2008 Saab 9-3 through a Raspberry Pi Pico in the OBD-II port. \
-It can only listen: it cannot send commands to the car, read stored trouble codes or see the engine bus. \
+Listens to the body bus and, once wired, the engine bus of the owner's 2008 Saab 9-3 through a Raspberry Pi Pico in the OBD-II port. \
+It can only listen: it cannot send commands to the car, or read stored trouble codes. \
 Start with link_status. To learn what a control does, ask the person to operate it, then call what_changed. \
 Named values come from documentation of 2003-2006 cars, so treat a meaning as unconfirmed until the car \
 has been seen to match it. The owner can watch live at http://localhost:9440. The known fault: 'Theft protection failure', a driver door that sometimes does \
@@ -28,6 +28,8 @@ not lock from the fob, and an alarm that sometimes sounds on locking.";
 #[derive(Default)]
 pub struct State {
     pub car: Car,
+    /// The engine bus: raw messages only, nothing is decoded yet.
+    engine: Car,
     build: Option<Build>,
     pub status: Option<Status>,
     previous: Option<Status>,
@@ -69,7 +71,7 @@ impl Server {
         let before = s.previous.clone().unwrap_or_default();
         format!(
             "Connected. {}\nBus voltage {:.1} to {:.1} V. Since the Pico started {} s ago: {} messages, {} corrupted, \
-             {} dropped, {} decoder overruns; {} Bluetooth packets lost. Firmware {}.",
+             {} dropped, {} decoder overruns; {} Bluetooth packets lost. Engine bus: {} messages, {} corrupted. Firmware {}.",
             diagnose(&before, now),
             now.bus_min_mv as f32 / 1000.0,
             now.bus_max_mv as f32 / 1000.0,
@@ -79,6 +81,8 @@ impl Server {
             now.dropped,
             now.overruns,
             s.lost_packets,
+            now.engine_frames,
+            now.engine_errors,
             build.version,
         )
     }
@@ -112,9 +116,12 @@ impl Server {
             let _ = writeln!(out, "  {:.2} s ago  {}: {} -> {}", ago(e.ms), e.name, e.from, e.to);
         }
         out += "Raw messages (new bits are the ones that were not already moving):\n";
-        for c in s.car.changes(now, window) {
+        for (bus, c) in [("body", &s.car), ("engine", &s.engine)]
+            .into_iter()
+            .flat_map(|(bus, car)| car.changes(now, window).into_iter().map(move |c| (bus, c)))
+        {
             let before = c.before.as_deref().map_or("never seen".into(), hex);
-            let _ = writeln!(out, "  {:03X} new bits {} | was {before}", c.id, hex(&c.bits));
+            let _ = writeln!(out, "  {bus} {:03X} new bits {} | was {before}", c.id, hex(&c.bits));
             for (ms, data) in &c.values {
                 let _ = writeln!(out, "      {:.2} s ago  {}", ago(*ms), hex(data));
             }
@@ -122,14 +129,19 @@ impl Server {
         out
     }
 
-    #[tool(description = "Every message ID heard, with its latest data, count and average interval.")]
+    #[tool(
+        description = "Every message ID heard on each bus, with its latest data, count and average interval. Engine bus messages are passed on at most 20 times a second each."
+    )]
     async fn messages(&self) -> String {
         let s = self.state.lock().unwrap();
-        s.car.messages().fold(String::from("ID   interval  count  data\n"), |mut out, (id, m)| {
-            let interval = (m.last_ms - m.first_ms) / (m.count - 1).max(1);
-            let _ = writeln!(out, "{id:03X}  {interval:>5} ms  {:>5}  {}", m.count, hex(&m.data));
-            out
-        })
+        let mut out = String::from("bus     ID   interval  count  data\n");
+        for (bus, car) in [("body", &s.car), ("engine", &s.engine)] {
+            for (id, m) in car.messages() {
+                let interval = (m.last_ms - m.first_ms) / (m.count - 1).max(1);
+                let _ = writeln!(out, "{bus:<6}  {id:03X}  {interval:>5} ms  {:>5}  {}", m.count, hex(&m.data));
+            }
+        }
+        out
     }
 
     #[tool(
@@ -212,10 +224,7 @@ async fn session(state: &Mutex<State>, updates: &mut mpsc::Receiver<Update>) -> 
                             let data = hex(&f.frame.data).replace(' ', "");
                             let bus = if f.bus == Bus::Body { "ibus" } else { "engine" };
                             writeln!(log, "({now:.3}) {bus} {:03X}#{data}", f.frame.id)?;
-                            // The message map covers the body bus only.
-                            if f.bus == Bus::Body {
-                                s.car.observe(f);
-                            }
+                            if f.bus == Bus::Body { s.car.observe(f) } else { s.engine.observe(f) }
                         }
                     }
                 }

@@ -7,7 +7,7 @@ opt-level = "s"
 lto = "fat"
 codegen-units = 1
 
-# The bus decoder has 3 microseconds per sample.
+# Both bus decoders share core 1: 3 microseconds per body bus sample, 2 per engine bus bit.
 [profile.release.package.saab-core]
 opt-level = 3
 

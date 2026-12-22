@@ -3,7 +3,8 @@
 ![Wiring](wiring-engine.svg)
 
 This adds the 500 kbit/s P-bus (OBD2 pins 6 and 14) to the breadboard in [SETUP.md](SETUP.md). The body bus wiring does
-not change. **The Pico firmware does not read GP22 yet.**
+not change. The firmware listens on GP22 all the time and passes each message on at most 20 times a second, because the bus
+carries more than Bluetooth can.
 
 ## Parts
 
@@ -11,6 +12,9 @@ One SN65HVD230 CAN transceiver module (3.3 V) and jumper wires. A 5 V module suc
 damage the Pico.
 
 ## Wiring
+
+On the right-hand rails, go by colour: some breadboards have red on the inside, others blue. Leave j15 (GP20) empty: the
+self-test uses it.
 
 Work with the Pico unplugged and nothing connected to the car.
 
@@ -32,6 +36,11 @@ Work with the Pico unplugged and nothing connected to the car.
 
 CTX tied to 3.3 V keeps the transceiver from ever driving the bus. Talking later means moving that one wire to j14
 (GP21), with the limits in #19 in the firmware first.
+
+## Is it working?
+
+`link_status` counts engine bus messages, `messages` lists them, and `saab-link watch` prints them live. Recordings mark them
+`engine`. All corrupted: check the 120 Ω resistor and ground. None at all: CANH and CANL may be swapped, or CRX is not in j12.
 
 ## What to look for
 

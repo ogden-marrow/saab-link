@@ -6,6 +6,7 @@ use embassy_boot_rp::{AlignedBuffer, BlockingFirmwareUpdater, FirmwareUpdaterCon
 use embassy_rp::Peri;
 use embassy_rp::flash::Flash;
 use embassy_rp::mode::Blocking;
+use embassy_rp::pac;
 use embassy_rp::peripherals::FLASH;
 use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::NoopRawMutex;
@@ -82,6 +83,8 @@ fn signed(updater: &mut Updater<'_>, len: u32, signature: &[u8; 64]) -> bool {
     let mut hash = Sha512::new();
     let mut buf = [0; 256];
     for at in (0..len).step_by(buf.len()) {
+        // Nothing else runs until this is done, which for a large image takes longer than the watchdog allows.
+        pac::WATCHDOG.load().write(|w| w.set_load(0xFF_FFFF));
         if updater.read_dfu(at, &mut buf).is_err() {
             return false;
         }

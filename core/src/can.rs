@@ -85,7 +85,7 @@ impl Receiver {
 /// Removes stuff bits and assembles frames from bus bits (`true` is recessive).
 ///
 /// Sticks to 32-bit arithmetic: the Pico has a few hundred cycles per sample to spend here.
-struct BitDecoder {
+pub struct BitDecoder {
     in_frame: bool,
     last: bool,
     run: u8,
@@ -103,8 +103,14 @@ struct BitDecoder {
     data: [u8; 8],
 }
 
+impl Default for BitDecoder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BitDecoder {
-    const fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             in_frame: false,
             last: false,
@@ -122,7 +128,7 @@ impl BitDecoder {
     }
 
     #[inline(always)]
-    fn push(&mut self, bit: bool) -> Option<Result<Frame, FrameError>> {
+    pub fn push(&mut self, bit: bool) -> Option<Result<Frame, FrameError>> {
         let run_before = self.run;
         let same = bit == self.last;
         self.run = if same { self.run.saturating_add(1) } else { 1 };
@@ -175,6 +181,28 @@ impl BitDecoder {
             }
             _ => {}
         }
+    }
+}
+
+/// Lets each message through at most every `EVERY_MS`: the engine bus carries more than Bluetooth can.
+pub struct Thinner([u32; 2048]);
+
+impl Thinner {
+    pub const EVERY_MS: u32 = 50;
+
+    #[allow(clippy::new_without_default, reason = "too big for the stack, so only for statics")]
+    pub const fn new() -> Self {
+        Self([0; 2048])
+    }
+
+    #[inline(always)]
+    pub fn pass(&mut self, id: u32, ms: u32) -> bool {
+        let due = &mut self.0[(id & 0x7FF) as usize];
+        let pass = ms >= *due;
+        if pass {
+            *due = ms + Self::EVERY_MS;
+        }
+        pass
     }
 }
 

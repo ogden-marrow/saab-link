@@ -6,7 +6,7 @@ use anyhow::{Result, ensure};
 use btleplug::platform::Adapter;
 use futures::StreamExt;
 use saab_core::update::Command;
-use saab_core::wire::{Packet, Status};
+use saab_core::wire::{Bus, Packet, Status};
 use std::time::Duration;
 use tokio::time::{Instant, sleep, timeout_at};
 
@@ -32,6 +32,7 @@ pub async fn traffic(link: &Link, seconds: u64) -> Result<String> {
                 for s in batch {
                     let word = |i: usize| s.frame.data.get(i..i + 4).map(|b| u32::from_be_bytes(b.try_into().unwrap()));
                     match (word(0), word(4)) {
+                        (Some(n), Some(check)) if n == !check && s.bus == Bus::Engine => {} // thinned out on purpose
                         (Some(n), Some(check)) if n == !check => {
                             missing += next_count.map_or(0, |want| n.wrapping_sub(want));
                             next_count = Some(n.wrapping_add(1));
@@ -45,17 +46,21 @@ pub async fn traffic(link: &Link, seconds: u64) -> Result<String> {
     }
     link.command(Command::SelfTest(false)).await?;
     let (first, last) = (first.unwrap_or_default(), last.unwrap_or_default());
+    let engine = (last.engine_frames - first.engine_frames, last.engine_errors - first.engine_errors);
     let report = format!(
         "{frames} frames in {seconds} s ({} per second): {missing} missing, {wrong} wrong, {lost_packets} packets lost, \
-         {} corrupted on the bus, {} dropped, {} decoder overruns, bus {} to {} mV",
+         {} corrupted on the bus, {} dropped, {} decoder overruns, bus {} to {} mV; engine bus {} good, {} corrupted",
         frames as u64 / seconds,
         last.errors - first.errors,
         last.dropped - first.dropped,
         last.overruns - first.overruns,
         last.bus_min_mv,
         last.bus_max_mv,
+        engine.0,
+        engine.1,
     );
     ensure!(frames as u64 > 200 * seconds, "too slow: {report}");
+    ensure!(engine.0 as u64 > 3000 * seconds && engine.1 == 0, "engine bus: {report}");
     ensure!(missing + wrong + lost_packets + last.errors - first.errors == 0, "{report}");
     Ok(report)
 }

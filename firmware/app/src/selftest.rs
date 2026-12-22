@@ -1,14 +1,18 @@
-//! Drives the bus input pin from inside the Pico, so the receive path can be tested with no car.
+//! Drives both buses' inputs from inside the Pico, so the receive paths can be tested with no car.
 //!
-//! In the car this is harmless: the pin reaches the bus only through the 100k resistor.
+//! In the car this is harmless: GP26 reaches the body bus only through the 100k resistor, and the
+//! engine test uses a spare pin.
 
 use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use embassy_futures::join::join;
 use embassy_rp::Peri;
 use embassy_rp::dma;
+use embassy_rp::gpio::Level;
+use embassy_rp::mode::Async;
 use embassy_rp::pac;
-use embassy_rp::peripherals::{DMA_CH2, PIN_26, PIO1};
+use embassy_rp::peripherals::{DMA_CH2, DMA_CH3, PIN_20, PIN_26, PIO1};
 use embassy_rp::pio::program::pio_asm;
-use embassy_rp::pio::{Config, Pio, ShiftConfig, ShiftDirection};
+use embassy_rp::pio::{Common, Config, Direction, ShiftConfig, ShiftDirection, StateMachine};
 use embassy_time::Timer;
 use heapless::Vec;
 use saab_core::can::{Frame, encode};
@@ -16,39 +20,66 @@ use saab_core::can::{Frame, encode};
 pub static ENABLED: AtomicBool = AtomicBool::new(false);
 pub const ID: u32 = 0x7F0;
 
-/// Sends frames holding a counter and its complement, back to back, while `ENABLED`.
+/// Spare pin the engine bus test drives. Leave it unconnected.
+const ENGINE_PIN: u8 = 20;
+
+type Generator<const SM: usize> = StateMachine<'static, PIO1, SM>;
+
+/// Sends frames holding a counter and its complement, back to back on both buses, while `ENABLED`.
 #[embassy_executor::task]
-pub async fn task(pio: Peri<'static, PIO1>, pin: Peri<'static, PIN_26>, dma_ch: Peri<'static, DMA_CH2>) {
-    let Pio { mut common, mut sm0, .. } = Pio::new(pio, crate::Irqs);
-    let mut dma = dma::Channel::new(dma_ch, crate::Irqs);
+pub async fn task(
+    mut common: Common<'static, PIO1>,
+    mut body: Generator<0>,
+    mut engine: Generator<1>,
+    pins: (Peri<'static, PIN_26>, Peri<'static, PIN_20>),
+    dma: (Peri<'static, DMA_CH2>, Peri<'static, DMA_CH3>),
+) {
+    let mut body_dma = dma::Channel::new(dma.0, crate::Irqs);
+    let mut engine_dma = dma::Channel::new(dma.1, crate::Irqs);
     let program = pio_asm!(".wrap_target", "out pins, 1", ".wrap");
-    let pin = common.make_pio_pin(pin);
+    let program = common.load_program(&program.program);
+    let (body_pin, engine_pin) = (common.make_pio_pin(pins.0), common.make_pio_pin(pins.1));
     let mut cfg = Config::default();
-    cfg.use_program(&common.load_program(&program.program), &[]);
-    cfg.set_out_pins(&[&pin]);
+    cfg.use_program(&program, &[]);
     cfg.shift_out = ShiftConfig { auto_fill: true, threshold: 32, direction: ShiftDirection::Left };
+    cfg.set_out_pins(&[&body_pin]);
     cfg.clock_divider_x256 = 3750 * 256; // 125 MHz / 3750 is 33 333 bits a second
-    sm0.set_config(&cfg);
-    sm0.set_pin_dirs(embassy_rp::pio::Direction::Out, &[&pin]);
-    sm0.set_enable(true);
+    body.set_config(&cfg);
+    body.set_pin_dirs(Direction::Out, &[&body_pin]);
+    body.set_enable(true);
+    cfg.set_out_pins(&[&engine_pin]);
+    cfg.clock_divider_x256 = 250 * 256; // 500 000 bits a second
+    engine.set_config(&cfg);
+    engine.set_pins(Level::High, &[&engine_pin]);
+    engine.set_pin_dirs(Direction::Out, &[&engine_pin]);
+    engine.set_enable(true);
     connect(false);
 
-    let mut counter = 0u32;
     loop {
         if !ENABLED.load(Relaxed) {
             Timer::after_millis(50).await;
             continue;
         }
         connect(true);
-        while ENABLED.load(Relaxed) {
-            let mut data = [0; 8];
-            data[..4].copy_from_slice(&counter.to_be_bytes());
-            data[4..].copy_from_slice(&(!counter).to_be_bytes());
-            sm0.tx().dma_push(&mut dma, &words(&Frame::new(ID, false, &data)), false).await;
-            counter = counter.wrapping_add(1);
-        }
-        Timer::after_millis(20).await; // let the last frame leave the FIFO
+        crate::engine::listen_to(Some(ENGINE_PIN));
+        // On the engine transceiver's output, dominant is low.
+        join(generate(&mut body, &mut body_dma, 0), generate(&mut engine, &mut engine_dma, !0)).await;
+        Timer::after_millis(20).await; // let the last frames leave the FIFOs
+        crate::engine::listen_to(None);
         connect(false);
+    }
+}
+
+async fn generate<const SM: usize>(sm: &mut Generator<SM>, dma: &mut dma::Channel<'static, Async>, invert: u32) {
+    let mut counter = 0u32;
+    while ENABLED.load(Relaxed) {
+        let mut data = [0; 8];
+        data[..4].copy_from_slice(&counter.to_be_bytes());
+        data[4..].copy_from_slice(&(!counter).to_be_bytes());
+        let mut words = words(&Frame::new(ID, false, &data));
+        words.iter_mut().for_each(|w| *w ^= invert);
+        sm.tx().dma_push(dma, &words, false).await;
+        counter = counter.wrapping_add(1);
     }
 }
 

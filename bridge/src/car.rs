@@ -3,7 +3,7 @@
 //! Message meanings come from <https://github.com/jbsanderson92/openLAN93ng>, which documents
 //! 2003-2006 cars. This car is a 2008, so treat a meaning as a lead until it is seen to match.
 
-use saab_core::wire::{Stamped, Status};
+use saab_core::wire::{Bus, Stamped, Status};
 use serde::Deserialize;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::LazyLock;
@@ -197,7 +197,10 @@ impl Car {
             }
             Some(m) => {
                 if m.data != data {
-                    for (old, new) in decode(id, &m.data).into_iter().zip(decode(id, data)) {
+                    // The message map covers the body bus only.
+                    for (old, new) in
+                        decode(id, &m.data).into_iter().zip(decode(id, data)).filter(|_| s.bus == Bus::Body)
+                    {
                         if !new.gauge && old.value != new.value {
                             push(
                                 &mut self.events,

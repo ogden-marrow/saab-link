@@ -35,22 +35,35 @@ pub struct Stamped {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Status {
     pub uptime_ms: u32,
+    /// Good frames on the body bus.
     pub frames: u32,
     /// Frames that arrived corrupted.
     pub errors: u32,
     /// Good frames thrown away because Bluetooth could not keep up.
     pub dropped: u32,
-    /// Times the decoder fell behind the ADC.
+    /// Times the decoder fell behind either bus.
     pub overruns: u32,
     pub bus_min_mv: u32,
     pub bus_max_mv: u32,
+    /// Every good engine bus frame, including those not passed on.
+    pub engine_frames: u32,
+    pub engine_errors: u32,
 }
 
 impl Status {
-    pub fn to_bytes(&self) -> [u8; 29] {
-        let mut out = [STATUS; 29];
-        let fields =
-            [self.uptime_ms, self.frames, self.errors, self.dropped, self.overruns, self.bus_min_mv, self.bus_max_mv];
+    pub fn to_bytes(&self) -> [u8; 37] {
+        let mut out = [STATUS; 37];
+        let fields = [
+            self.uptime_ms,
+            self.frames,
+            self.errors,
+            self.dropped,
+            self.overruns,
+            self.bus_min_mv,
+            self.bus_max_mv,
+            self.engine_frames,
+            self.engine_errors,
+        ];
         for (chunk, value) in out[1..].as_chunks_mut().0.iter_mut().zip(fields) {
             *chunk = value.to_le_bytes();
         }
@@ -114,7 +127,7 @@ impl Packet {
                 }
                 Some(Self::Frames { seq, frames })
             }
-            STATUS if rest.len() == 28 => Some(Self::Status(Status {
+            STATUS if rest.len() == 36 => Some(Self::Status(Status {
                 uptime_ms: word(&mut rest)?,
                 frames: word(&mut rest)?,
                 errors: word(&mut rest)?,
@@ -122,6 +135,8 @@ impl Packet {
                 overruns: word(&mut rest)?,
                 bus_min_mv: word(&mut rest)?,
                 bus_max_mv: word(&mut rest)?,
+                engine_frames: word(&mut rest)?,
+                engine_errors: word(&mut rest)?,
             })),
             _ => None,
         }

@@ -44,7 +44,17 @@ fn a_batch_of_empty_frames_fits_the_parser() {
 
 #[test]
 fn status_round_trips() {
-    let s = Status { uptime_ms: 1, frames: 2, errors: 3, dropped: 4, overruns: 5, bus_min_mv: 6, bus_max_mv: 13_800 };
+    let s = Status {
+        uptime_ms: 1,
+        frames: 2,
+        errors: 3,
+        dropped: 4,
+        overruns: 5,
+        bus_min_mv: 6,
+        bus_max_mv: 13_800,
+        engine_frames: 7,
+        engine_errors: 8,
+    };
     assert_eq!(Packet::parse(&s.to_bytes()), Some(Packet::Status(s)));
 }
 

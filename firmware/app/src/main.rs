@@ -1,7 +1,9 @@
-//! Listens to the Saab's body bus and streams it over Bluetooth. See ../../docs/SETUP.md.
+//! Listens to the Saab's body and engine buses and streams them over Bluetooth. See ../../docs/SETUP.md.
 #![no_std]
 #![no_main]
 
+mod engine;
+mod ram;
 mod sampler;
 mod selftest;
 mod updates;
@@ -13,7 +15,7 @@ use embassy_executor::Spawner;
 use embassy_futures::join::join;
 use embassy_futures::select::{Either, select};
 use embassy_rp::gpio::{Level, Output};
-use embassy_rp::peripherals::{DMA_CH0, DMA_CH1, DMA_CH2, PIO0, PIO1};
+use embassy_rp::peripherals::{DMA_CH0, DMA_CH1, DMA_CH2, DMA_CH3, PIO0, PIO1};
 use embassy_rp::watchdog::Watchdog;
 use embassy_rp::{bind_interrupts, dma, pio};
 use embassy_time::{Duration, Instant, Timer, with_deadline};
@@ -41,7 +43,7 @@ static ON_TRIAL: AtomicBool = AtomicBool::new(false);
 bind_interrupts!(struct Irqs {
     PIO0_IRQ_0 => pio::InterruptHandler<PIO0>;
     PIO1_IRQ_0 => pio::InterruptHandler<PIO1>;
-    DMA_IRQ_0 => dma::InterruptHandler<DMA_CH0>, dma::InterruptHandler<DMA_CH1>, dma::InterruptHandler<DMA_CH2>;
+    DMA_IRQ_0 => dma::InterruptHandler<DMA_CH0>, dma::InterruptHandler<DMA_CH1>, dma::InterruptHandler<DMA_CH2>, dma::InterruptHandler<DMA_CH3>;
 });
 
 #[gatt_server]
@@ -109,8 +111,11 @@ async fn main(spawner: Spawner) {
     RUNNING.write_value(RUNNING_MAGIC);
     spawner.spawn(supervisor(watchdog).unwrap());
 
-    let frames = sampler::start(p.CORE1, p.ADC);
-    spawner.spawn(selftest::task(p.PIO1, p.PIN_26, p.DMA_CH2).unwrap());
+    let mut buses = pio::Pio::new(p.PIO1, Irqs);
+    let bits = engine::start(&mut buses.common, &mut buses.sm2, p.PIN_22, p.DMA_CH4);
+    let frames = sampler::start(p.CORE1, p.ADC, bits);
+    let (pins, dma) = ((p.PIN_26, p.PIN_20), (p.DMA_CH2, p.DMA_CH3));
+    spawner.spawn(selftest::task(buses.common, buses.sm0, buses.sm1, pins, dma).unwrap());
 
     let mut pio = pio::Pio::new(p.PIO0, Irqs);
     let spi = PioSpi::new(

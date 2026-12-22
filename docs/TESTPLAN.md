@@ -14,11 +14,13 @@ Three layers. Each one must pass before the next is worth running.
 
 ## 2. On the Pico, no car (`saab-link stress`)
 
-The Pico drives its own ADC pin with real bus-timed frames, so the whole receive path runs without wiring.
+The Pico drives its own inputs with real bus-timed frames, on both buses at once, so the receive paths run without wiring.
+The CAN transceiver is not covered.
 
 | Test | Pass |
 |---|---|
 | Sustained full-rate bus traffic over Bluetooth | No corrupt, dropped or missing frames |
+| Engine bus full at the same time | At least 3000 frames a second, none corrupt |
 | Repeated connect and disconnect | Every reconnect succeeds |
 | Update over Bluetooth | New build runs and is confirmed |
 | Update with a bad signature | Rejected, old build still running |

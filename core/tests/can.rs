@@ -125,3 +125,11 @@ fn voltage_conversion_matches_the_100k_20k_divider() {
     assert!(adc_to_bus_mv(bus_mv_to_adc(4000)).abs_diff(4000) < 10);
     assert_eq!(bus_mv_to_adc(40_000), 4095);
 }
+
+#[test]
+fn thins_each_message_separately() {
+    let mut t = Thinner::new();
+    let passed = |t: &mut Thinner, id| (1000..2000).step_by(10).filter(|&ms| t.pass(id, ms)).count();
+    assert_eq!(passed(&mut t, 0x110), 20);
+    assert_eq!(passed(&mut t, 0x120), 20);
+}
