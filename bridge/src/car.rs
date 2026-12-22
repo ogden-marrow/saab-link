@@ -56,7 +56,7 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
         (0x400, 1..) => vec![flag("air conditioning", d[0] & 0x08 != 0, "on", "off")],
         (0x460, 1..) => vec![flag("night panel", d[0] & 0x40 != 0, "on", "off")],
         (0x108, 7..) => vec![
-            flag("engine", d[0] & 2 != 0, "running", "stopped"),
+            flag("engine", be(2) / 4 > 400, "running", "stopped"),
             gauge("engine speed", format!("{} rpm", be(2) / 4)),
             gauge("road speed", format!("{:.1} km/h", be(4) as f32 / 10.0)),
             // A throttle blip took this from 46 to 102, then 28 on the overrun, like absolute pressure in kPa.

@@ -50,6 +50,7 @@ fn decodes_engine_data_and_temperature() {
     assert_eq!(value(0x108, &cranking, "engine"), "stopped");
     assert_eq!(value(0x108, &cranking, "engine speed"), "169 rpm");
     assert_eq!(value(0x108, &idle, "engine"), "running");
+    assert_eq!(value(0x108, &[0x01, 0, 0x29, 0xF8, 0, 0, 0x30], "engine"), "running", "revving clears bit 1");
     assert_eq!(value(0x108, &idle, "engine speed"), "1450 rpm");
     assert_eq!(value(0x108, &idle, "road speed"), "0.0 km/h");
     assert_eq!(value(0x108, &idle, "intake pressure"), "46 kPa");
