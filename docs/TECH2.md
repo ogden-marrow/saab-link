@@ -15,6 +15,7 @@ The Pico can only listen today. Each step below is useful by itself.
 Tech2 and Pico share the OBD-II port through the splitter. Open one Tech2 screen at a time and note the time and
 the screen name. The Pico records the conversation. Requests go out on 0x240 plus a module number, and answers
 come back on 0x540 or 0x640 plus the same number. No connection to the Tech2's insides is needed.
+The CANdi module that connects it to the car is described in [CANDI.md](CANDI.md).
 
 ## Wanted from the engine bus
 

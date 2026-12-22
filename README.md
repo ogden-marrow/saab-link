@@ -4,6 +4,7 @@ A Raspberry Pi Pico WH in a 2008 Saab 9-3's OBD-II port, listening to the car's 
 Bluetooth to an MCP server on a laptop, so Claude can help work out what the car is doing.
 
 It listens, and has a locked, read-only way to [question the engine computer](docs/ENGINE_BUS.md#asking). See [docs/SETUP.md](docs/SETUP.md) for wiring and [docs/TESTPLAN.md](docs/TESTPLAN.md) for what is tested.
+[docs/CANDI.md](docs/CANDI.md) describes the inside of the Tech 2's CANdi module.
 
 | Folder | What it is |
 |---|---|
