@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saab 9-3: what the car said</title>
+<meta name="claude:search" content="Dashboard of messages recorded from a Saab 9-3's body CAN bus. Charts of engine speed, intake pressure, temperatures and battery share one timeline you can zoom, above a list of what switched on or off and a searchable table of every message ID with its bytes and bits. A plain, readable CAN bus log viewer.">
+<style>
+:root{color-scheme:light;--page:#f5f5f4;--card:#fff;--line:#e4e4e2;--text:#191919;--dim:#626262;--data:#257de0;--wash:#257de01a;--quiet:#dcdcda;--good:#006c10;--warn:#8a5a00}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--page:#101010;--card:#191919;--line:#2e2e2e;--text:#efefef;--dim:#a3a3a3;--data:#338ced;--wash:#338ced26;--quiet:#3a3a3a;--good:#4fce63;--warn:#fbb315}}
+:root[data-theme=dark]{color-scheme:dark;--page:#101010;--card:#191919;--line:#2e2e2e;--text:#efefef;--dim:#a3a3a3;--data:#338ced;--wash:#338ced26;--quiet:#3a3a3a;--good:#4fce63;--warn:#fbb315}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:28px 20px 60px;max-width:1120px;background:var(--page);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:40px 0 4px}h3{font-size:15px;margin:0}
+p{margin:0 0 12px;max-width:70ch}.dim{color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+#tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:18px}
+#tiles b{display:block;font-size:30px;line-height:1.2}#tiles span{color:var(--dim)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+button,input{font:inherit;font-size:15px;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--data)}button:disabled{color:var(--dim);cursor:default}
+button[aria-pressed=true]{border-color:var(--data);box-shadow:inset 0 0 0 1px var(--data)}
+input{min-width:230px}:focus-visible{outline:2px solid var(--data);outline-offset:2px}
+#charts{display:grid;gap:10px}
+.chart{padding-bottom:6px}.head{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline}.head .now{margin-left:auto;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;touch-action:pan-y;user-select:none}svg text{fill:var(--dim);font-size:12px}
+.grid{stroke:var(--line)}.trace{fill:none;stroke:var(--data);stroke-width:2;stroke-linejoin:round}
+.ref{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:6 4}.cross{stroke:var(--text);stroke-width:1}.pick{fill:var(--wash)}
+.dot{fill:var(--data);stroke:var(--card);stroke-width:2}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:600;font-size:14px;color:var(--dim)}
+th,td{padding:8px 12px 8px 0;border-top:1px solid var(--line);vertical-align:top}tr:first-child th{border-top:0}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.time{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wide{overflow-x:auto}.cap{text-transform:none}.cap::first-letter{text-transform:uppercase}.cap{display:inline-block}
+code,.hex{font-family:ui-monospace,monospace;font-size:14px}
+.tag{white-space:nowrap;font-size:14px}.tag.ok{color:var(--good)}.tag.maybe{color:var(--warn)}.tag.no{color:var(--dim)}
+.link{background:none;border:0;padding:0;font-size:inherit;color:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--data);text-underline-offset:3px}
+details{border-top:1px solid var(--line)}details:first-of-type{border-top:0}
+summary{display:grid;grid-template-columns:52px minmax(150px,1fr) 110px 130px 120px;gap:12px;align-items:center;padding:10px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}summary:hover code{color:var(--data)}
+.cols{font-size:14px;font-weight:600;color:var(--dim);display:grid;grid-template-columns:52px minmax(150px,1fr) 110px 130px 120px;gap:12px;padding-bottom:8px}
+.body{padding:4px 0 20px 64px}.body h3{margin:16px 0 6px}
+.bytes{display:flex;flex-wrap:wrap;gap:14px}.byte{font-size:13px;color:var(--dim)}.byte .hex{color:var(--text);display:block}
+.bitrow{display:flex;gap:2px;margin:3px 0}.bitrow i{width:10px;height:14px;border-radius:2px;background:var(--quiet)}.bitrow i.on{background:var(--data)}
+.scroll{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 12px}.scroll td{padding:4px 12px 4px 0}
+mark{background:var(--wash);color:inherit;border-radius:3px;padding:0 2px;box-shadow:inset 0 -2px var(--data)}
+@media(max-width:700px){summary,.cols{grid-template-columns:44px 1fr 100px}summary>:nth-child(n+4),.cols>:nth-child(n+4){display:none}.body{padding-left:0}}
+</style>
+<header>
+<h1>Saab 9-3: what the car said</h1>
+<p class="dim" id="intro"></p>
+<div id="tiles"></div>
+</header>
+
+<h2>The session in numbers</h2>
+<p class="dim">The car was parked with the engine running for most of it. Point at a chart to read every value at that moment. Drag across one to zoom in on it.</p>
+<div class="bar"><button id="whole">Show the whole recording</button><span class="dim" id="range"></span></div>
+<div id="charts"></div>
+
+<h2>What happened</h2>
+<p class="dim">Things that switched from one state to another, within the time shown above. Click one to zoom to it.</p>
+<div class="card wide"><table id="events"></table></div>
+
+<h2>Everything we can read</h2>
+<p class="dim">Each value found in the messages, over the whole recording.</p>
+<div class="card wide"><table id="readings"></table></div>
+
+<h2>Every message on the bus</h2>
+<p>The car's modules talk in short messages. Each has an ID, which says what it is about, and up to eight bytes of data.
+IDs and bytes are written in hexadecimal, so a byte runs from 00 to FF. Open a message to see which parts of it moved.</p>
+<div class="bar" id="filters"><input id="search" type="search" placeholder="Search ID or topic" aria-label="Search ID or topic"></div>
+<div class="card"><div class="cols"><span>ID</span><span>About</span><span>Meaning</span><span>How often</span><span>Changed</span></div><div id="messages"></div></div>
+<p class="dim" id="silent" style="margin-top:14px"></p>
+
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const D=JSON.parse(document.getElementById("data").textContent),$=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const add=(p,...kids)=>{p.append(...kids);return p};
+const svg=(tag,attrs,text)=>{const e=document.createElementNS("http://www.w3.org/2000/svg",tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e};
+const when=(ms,sec=true)=>new Date(D.start*1000+ms).toLocaleTimeString([],{hour:"numeric",minute:"2-digit",second:sec?"2-digit":undefined});
+const count=(n,one)=>`${n.toLocaleString()} ${one}${n===1?"":"s"}`,num=v=>v.toLocaleString(undefined,{maximumFractionDigits:1});
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const TAGS={ok:["✓","Confirmed"],maybe:["?","Likely"],no:["–","Unknown"]};
+const tag=k=>el("span","tag "+k,TAGS[k].join(" "));
+// The last change at or before t.
+const at=(list,t)=>{let a=0,b=list.length;while(a<b){const m=a+b>>1;list[m][0]<=t?a=m+1:b=m}return a-1};
+
+const byName=Object.fromEntries(D.readings.map(r=>[r.name,r]));
+for(const r of D.readings)if(r.gauge&&r.name!=="clock"){
+  r.points=r.changes.map(([t,v])=>[t,parseFloat(v)]);r.unit=r.changes[0][1].replace(/^[-\d.]+\s*/,"");
+  // Not Math.max(...): some have ten thousand values.
+  r.low=r.points.reduce((a,p)=>Math.min(a,p[1]),1/0);r.high=r.points.reduce((a,p)=>Math.max(a,p[1]),-1/0);
+}
+const noteOf=r=>D.messages.find(m=>m.id===r.id).note;
+const kind=m=>m.confirmed?"ok":m.topic?"maybe":"no";
+
+// Header
+const minutes=Math.round(D.length/60000),day=new Date(D.start*1000).toLocaleDateString([],{day:"numeric",month:"long",year:"numeric"});
+$("intro").textContent=`Recorded from the body bus on ${day}, ${when(0,false)} to ${when(D.length,false)}. “Confirmed” means we watched this car do it. “Likely” comes from documentation of 2003–2006 cars and has not been proven on this one.`;
+const known=D.messages.filter(m=>m.confirmed).length,guess=D.messages.filter(m=>kind(m)==="maybe").length;
+for(const [v,l] of [[minutes+" min","recorded"],[D.total.toLocaleString(),"messages heard"],[D.messages.length,"different message IDs"],[`${known} + ${guess}`,"IDs confirmed + likely"]])
+  add($("tiles"),add(el("div","card"),el("b","",v),el("span","",l)));
+
+// Charts
+const ORDER=["engine speed","road speed","intake pressure","coolant temperature","battery","outside temperature"];
+const REFS={"intake pressure":[101,"101 kPa, outside air. Above it is boost"]};
+const gauges=ORDER.map(n=>byName[n]).filter(r=>r&&r.low!==r.high);
+let from=0,to=D.length,charts=[];
+const L=56,R=14,H=120,T=8,B=22;
+function ticks(lo,hi,n){const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),s=[1,2,5,10].find(k=>k*p>=raw)*p,out=[];for(let v=Math.ceil(lo/s)*s;v<=hi+1e-9;v+=s)out.push(+v.toFixed(6));return out}
+function timeTicks(w){const s=[1,2,5,10,30,60,120,300,600].find(k=>(to-from)/1000/k<=w/90)||900,first=D.start*1000+from,out=[];
+  for(let t=Math.ceil(first/(s*1000))*s*1000;t<=D.start*1000+to;t+=s*1000)out.push(t-D.start*1000);return [out,s<60]}
+// Draws list, whose values hold until the next change, and returns a function that moves the crosshair.
+function plot(box,list,lo,hi,label,ref,fmt=num){
+  const w=box.clientWidth||900,x=t=>L+(t-from)/(to-from)*(w-L-R),y=v=>T+(hi-v)/(hi-lo||1)*(H-T-B);
+  const s=svg("svg",{viewBox:`0 0 ${w} ${H}`,height:H,role:"img","aria-label":label});
+  for(const v of ticks(lo,hi,3)){s.append(svg("line",{class:"grid",x1:L,x2:w-R,y1:y(v),y2:y(v)}),svg("text",{x:L-8,y:y(v)+4,"text-anchor":"end"},fmt(v)))}
+  const [tt,sec]=timeTicks(w);for(const t of tt)if(x(t)>L+20&&x(t)<w-R-26)s.append(svg("text",{x:x(t),y:H-5,"text-anchor":"middle"},when(t,sec)));
+  if(ref&&ref[0]>lo&&ref[0]<hi)s.append(svg("line",{class:"ref",x1:L,x2:w-R,y1:y(ref[0]),y2:y(ref[0])}),svg("text",{x:w*.45,y:y(ref[0])-5,"text-anchor":"middle"},ref[1]));
+  // One low and one high per pixel is all that can be seen.
+  let i=Math.max(0,at(list,from)),d=`M${L} ${y(list[i][1]).toFixed(1)}`,v=list[i][1];
+  if(list[i][0]>from)d=`M${x(list[i][0]).toFixed(1)} ${y(v).toFixed(1)}`;
+  for(i++;i<list.length&&list[i][0]<=to;){
+    const px=Math.floor(x(list[i][0]));let a=1/0,b=-1/0,last=v,lead=v;
+    for(;i<list.length&&list[i][0]<=to&&Math.floor(x(list[i][0]))===px;i++){last=list[i][1];a=Math.min(a,last);b=Math.max(b,last)}
+    d+=`H${px}`;if(b!==lead)d+=`V${y(b).toFixed(1)}`;if(a!==b)d+=`V${y(a).toFixed(1)}`;d+=`V${y(last).toFixed(1)}`;v=last;
+  }
+  s.append(svg("path",{class:"trace",d:d+`H${w-R}`}));
+  const pick=svg("rect",{class:"pick",y:T,height:H-T-B,width:0}),cross=svg("line",{class:"cross",y1:T,y2:H-B,visibility:"hidden"}),dot=svg("circle",{class:"dot",r:5,visibility:"hidden"});
+  s.append(pick,cross,dot);box.append(s);
+  const time=e=>{const r=s.getBoundingClientRect();return Math.min(to,Math.max(from,from+((e.clientX-r.left)/r.width*w-L)/(w-L-R)*(to-from)))};
+  return {s,time,pick:(a,b)=>{pick.setAttribute("x",x(Math.min(a,b)));pick.setAttribute("width",Math.abs(x(a)-x(b)))},
+    move(t){const k=t==null?-1:at(list,t),vis=k<0?"hidden":"visible";cross.setAttribute("visibility",vis);dot.setAttribute("visibility",vis);if(k<0)return null;
+      cross.setAttribute("x1",x(t));cross.setAttribute("x2",x(t));dot.setAttribute("cx",x(t));dot.setAttribute("cy",y(list[k][1]));return list[k][1]}};
+}
+function point(t){for(const c of charts){const v=c.p.move(t);c.now.textContent=v==null?c.rest:`${num(v)} ${c.r.unit} at ${when(t)}`}}
+function drawCharts(){
+  $("charts").textContent="";charts=[];
+  for(const r of gauges){
+    const box=el("div","card chart"),now=el("span","now"),rest=`${num(r.low)} to ${num(r.high)} ${r.unit}`;
+    now.textContent=rest;add(box,add(el("div","head"),el("h3","",`${cap(r.name)}, ${r.unit}`),tag(r.how?"ok":"maybe"),now));$("charts").append(box);
+    const pad=(r.high-r.low)*.08,area=el("div");box.append(area);
+    const p=plot(area,r.points,r.low>=0&&r.low<r.high*.3?0:r.low-pad,r.high+pad,`${r.name}, ${rest}`,REFS[r.name]);charts.push({r,p,now,rest});
+    let begun=null;
+    p.s.onpointerdown=e=>{begun=p.time(e);p.s.setPointerCapture(e.pointerId)};
+    p.s.onpointermove=e=>{const t=p.time(e);point(t);if(begun!=null)charts.forEach(c=>c.p.pick(begun,t))};
+    p.s.onpointerleave=()=>{if(begun==null)point(null)};
+    p.s.onpointercancel=()=>{begun=null;charts.forEach(c=>c.p.pick(0,0))};
+    p.s.onpointerup=e=>{const t=p.time(e),a=Math.min(begun,t),b=Math.max(begun,t);begun=null;if(b-a>(to-from)/100&&b-a>=1000)zoom(a,b);else charts.forEach(c=>c.p.pick(0,0))};
+  }
+}
+
+// Events: the same thing switching repeatedly becomes one row.
+function drawEvents(){
+  const t=$("events");t.textContent="";add(t,add(el("tr"),el("th","","Time"),el("th","","What"),el("th","","Change"),el("th","","Meaning")));
+  const rows=[];
+  for(const [ms,name,a,b] of D.events){if(ms<from||ms>to)continue;const last=rows.at(-1);
+    if(last&&last.name===name&&ms-last.end<15000){last.end=ms;last.n++;last.seen.add(b);last.to=b}
+    else rows.push({ms,end:ms,name,from:a,to:b,n:1,seen:new Set([a,b])})}
+  for(const r of rows){
+    const go=el("button","link",when(r.ms));go.onclick=()=>{zoom(Math.max(0,r.ms-8000),Math.min(D.length,r.end+8000));$("range").scrollIntoView({behavior:"smooth",block:"center"})};
+    const text=r.n===1?`${r.from} → ${r.to}`:`${r.n} changes in ${Math.max(1,Math.round((r.end-r.ms)/1000))} s: ${[...r.seen].join(", ")}`;
+    add(t,add(el("tr"),add(el("td","time"),go),el("td","",cap(r.name)),el("td","",text),add(el("td"),tag(byName[r.name].how?"ok":"maybe"))));
+  }
+  if(!rows.length){const td=el("td","dim","Nothing switched in this stretch.");td.colSpan=4;add(t,add(el("tr"),td))}
+}
+function zoom(a,b){from=a;to=b;const whole=a<=0&&b>=D.length;$("whole").disabled=whole;$("range").textContent=whole?"":`Showing ${when(a)} to ${when(b)}`;drawCharts();drawEvents()}
+$("whole").onclick=()=>zoom(0,D.length);
+
+// Readings
+add($("readings"),add(el("tr"),el("th","","Reading"),el("th","","Seen"),el("th","","Message"),el("th","","Meaning")));
+for(const r of [...D.readings].sort((a,b)=>!a.how-!b.how||a.name.localeCompare(b.name))){
+  const seen=[...new Set(r.changes.map(c=>c[1]))];
+  const text=r.points?(r.low===r.high?`${num(r.low)} ${r.unit} throughout`:`${num(r.low)} to ${num(r.high)} ${r.unit}`):r.name==="clock"?`${r.changes[0][1]} to ${r.changes.at(-1)[1]}`:seen.length===1?`${seen[0]} throughout`:seen.join(", ");
+  const why=el("td");why.append(tag(r.how?"ok":"maybe"));const note=r.how||noteOf(r);if(note)why.append(el("div","dim",note));
+  add($("readings"),add(el("tr"),el("td","",cap(r.name)),el("td","",text),add(el("td"),el("code","",r.id)),why));
+}
+
+// Messages
+let only="all";
+const TESTS={all:()=>true,ok:m=>kind(m)==="ok",maybe:m=>kind(m)==="maybe",no:m=>kind(m)==="no",moving:m=>m.changed>0};
+for(const [k,l] of [["all","All"],["ok","Confirmed"],["maybe","Likely"],["no","Unknown"],["moving","Changed at least once"]]){
+  const b=el("button","",`${l} (${D.messages.filter(TESTS[k]).length})`);b.setAttribute("aria-pressed",k===only);
+  b.onclick=()=>{only=k;for(const o of $("filters").querySelectorAll("button"))o.setAttribute("aria-pressed",o===b);filter()};$("filters").append(b);
+}
+const often=m=>m.count===1?"once":m.count<10?`${m.count} times`:(s=>s<1?`${num(1/s)} a second`:`every ${num(s)} s`)((m.last-m.first)/1000/(m.count-1));
+for(const m of D.messages){
+  const d=el("details"),s=el("summary");m.row=d;
+  const about=m.topic?cap(m.topic):"Nobody has worked this out yet";
+  add(s,el("code","",m.id),el("span",m.topic?"":"dim",about),tag(kind(m)),el("span","",often(m)),el("span",m.changed?"":"dim",m.changed?count(m.changed,"time"):"never"));
+  d.append(s);d.ontoggle=()=>{if(d.open&&!d.dataset.done){d.dataset.done=1;d.append(detail(m))}};$("messages").append(d);
+}
+const none=el("p","dim","No message matches.");none.hidden=true;$("messages").append(none);
+function filter(){const q=$("search").value.trim().toLowerCase();let n=0;for(const m of D.messages){const show=TESTS[only](m)&&(m.id+" "+m.topic).toLowerCase().includes(q);m.row.hidden=!show;n+=show}none.hidden=n>0}
+$("search").oninput=filter;
+function detail(m){
+  const b=el("div","body");if(m.note)b.append(el("p","",m.note));
+  b.append(el("p","dim",`Heard ${count(m.count,"time")}, from ${when(m.first)} to ${when(m.last)}, with ${count(m.values,"different value")}.`));
+  const mine=D.readings.filter(r=>r.id===m.id);
+  if(mine.length)b.append(el("p","",`We read from it: ${mine.map(r=>r.name).join(", ")}.`));
+  if(!m.bits.length){b.append(el("p","dim","It carries no data. Being sent is the whole message."));return b}
+  const last=m.shown.at(-1)[1].split(" ");
+  b.append(el("h3","","Its bytes"),el("p","dim","Each square is one bit. Blue bits changed during the recording, grey ones never did."));
+  const row=el("div","bytes");m.bits.forEach((bits,i)=>{const r=el("div","bitrow");for(let k=7;k>=0;k--)r.append(el("i",bits>>k&1?"on":""));
+    add(row,add(el("div","byte",`Byte ${i+1}`),r,el("span","hex","last "+(last[i]??"none"))))});b.append(row);
+  if(!m.changed)return b;
+  b.append(el("h3","","Moving bytes over the whole recording"));
+  const charts=el("div");b.append(charts);
+  const keep=[from,to];requestAnimationFrame(()=>{const [a,z]=[from,to];[from,to]=[0,D.length];
+    m.bits.forEach((bits,i)=>{if(!bits)return;const list=m.shown.map(([t,h])=>[t,parseInt(h.split(" ")[i]??"0",16)]);
+      const head=el("div","head"),now=el("span","now dim");add(head,el("span","dim",`Byte ${i+1}`),now);const box=el("div");add(charts,head,box);
+      const p=plot(box,list,0,list.reduce((a,p)=>Math.max(a,p[1]),1),`Byte ${i+1} of ${m.id}`);
+      const time=e=>{const r=p.s.getBoundingClientRect(),w=p.s.viewBox.baseVal.width;return Math.min(D.length,Math.max(0,((e.clientX-r.left)/r.width*w-L)/(w-L-R)*D.length))};
+      p.s.onpointermove=e=>{const t=time(e);const v=p.move(t);now.textContent=v==null?"":`${v} (${v.toString(16).toUpperCase().padStart(2,"0")}) at ${when(t)}`};
+      p.s.onpointerleave=()=>{p.move(null);now.textContent=""}});[from,to]=[a,z]});
+  const rows=m.shown.slice(0,300);
+  b.append(el("h3","",rows.length-1===m.changed?"Every change":`The first ${rows.length} changes${m.shown.length-1<m.changed?", at most one a second":""}`));
+  const t=el("table");rows.forEach(([ms,h],i)=>{const td=el("td","hex"),was=i?rows[i-1][1].split(" "):null;
+    h.split(" ").forEach((x,k)=>{td.append(was&&was[k]!==x?el("mark","",x):x," ")});add(t,add(el("tr"),el("td","time dim",when(ms)),td))});
+  b.append(add(el("div","scroll"),t));return b;
+}
+$("silent").textContent=D.silent.length?`Documented for older cars but never heard here: ${D.silent.map(([i,t])=>`${t} (${i})`).join(", ")}.`:"";
+let wide=innerWidth;onresize=()=>{if(innerWidth!==wide){wide=innerWidth;drawCharts()}};
+zoom(0,D.length);
+</script>

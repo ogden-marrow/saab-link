@@ -64,7 +64,6 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
         ],
         (0x170, 2..) => vec![gauge("coolant temperature", format!("{} °C", d[1] as i32 - 40))],
         (0x520, 6..) => vec![gauge("clock", format!("{:02}:{:02}:{:02}", d[3] & 31, d[4] & 63, d[5] & 63))],
-        (0x535, 2..) => vec![gauge("fuel level", format!("{} %", d[1] as u32 * 100 / 255))],
         (0x320, 6..) => {
             vec![state("driver lock state", lock(d[0])), fault("driver door module", d[5] & 0x40 != 0)]
         }
@@ -103,6 +102,9 @@ pub struct Entry {
     pub topic: String,
     /// Seen on this car.
     pub heard: bool,
+    /// What is still open about it on this car.
+    #[serde(default)]
+    pub note: String,
     /// Readings this car has been seen to match, and how. The rest come from 2003-2006 documentation.
     #[serde(default)]
     pub confirmed: BTreeMap<String, String>,

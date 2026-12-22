@@ -37,7 +37,7 @@ i{font-style:normal;border-radius:3px;padding:1px 2px}i.hot{background:var(--war
 <section id="raw"><h2>Every message. Bytes light up when they change.</h2><table id="messages"></table></section>
 </main>
 <script>
-let peak=-99;const $=id=>document.getElementById(id),big=["engine speed","road speed","battery","coolant temperature","outside temperature","fuel level","clock"];
+let peak=-99;const $=id=>document.getElementById(id),big=["engine speed","road speed","battery","coolant temperature","outside temperature","clock"];
 const seen={},esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
 const star=r=>r.confirmed?"":" *",when=ms=>ms<60000?(ms/1000).toFixed(1)+" s ago":Math.round(ms/60000)+" min ago";
 async function tick(){

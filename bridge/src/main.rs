@@ -4,12 +4,13 @@ use saab_core::update::Command;
 use saab_core::wire::Packet;
 use saab_link::image::{Image, signing_key, uf2};
 use saab_link::link::{Link, adapter};
-use saab_link::{car, server, stress};
+use saab_link::{car, report, server, stress};
 use std::time::Duration;
 
 const USAGE: &str = "\
 saab-link                      run the MCP server on stdin and stdout
 saab-link watch                print what the Pico hears
+saab-link report OUT.html      turn recordings, read from stdin, into a page
 saab-link update APP.elf       install firmware over Bluetooth
 saab-link stress A.elf B.elf   test the Pico without a car (B must be a different build from A)
 saab-link pubkey FILE          write the public half of the signing key, creating the key if needed
@@ -31,6 +32,7 @@ async fn main() -> Result<()> {
     };
     match args[..] {
         [] => server::run().await,
+        ["report", out] => Ok(std::fs::write(out, report::page(&std::io::read_to_string(std::io::stdin())?)?)?),
         ["pubkey", path] => Ok(std::fs::write(path, signing_key()?.verifying_key().to_bytes())?),
         ["uf2", boot, app, out] => {
             // An erased state sector tells the bootloader there is no update pending.

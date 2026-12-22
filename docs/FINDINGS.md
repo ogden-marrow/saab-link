@@ -20,6 +20,12 @@ First session: 2026-12-21, parked. Confirmed meanings are in [ibus.toml](../brid
 0x108, seventh byte, looks like absolute pressure in kPa: 46 at idle, 163 at 5800 rpm on a free rev, 9 after lifting
 off. Not yet compared with another gauge.
 
+## Fuel
+
+0x535: the first three bytes count up only while the engine runs: 25 a second just after the cold start, 13 once warm. That
+looks like fuel used, not the fuel level the 2003-2006 notes suggested, so it is no longer shown as one. The last byte
+stayed at 6C and could be the level. Next: note the gauge, then see what changes after filling up.
+
 ## Still unknown
 
 - 0x310 fifth byte went from 08 to 20 at 19:13:05, during the unused button or cruise control presses.

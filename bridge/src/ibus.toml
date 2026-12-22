@@ -2,6 +2,7 @@
 #
 # topic      What it is about, from 2003-2006 documentation unless confirmed. Empty: unknown.
 # heard      Seen on this 2008 car.
+# note       What is still open about it on this car.
 # confirmed  Readings this car has been seen to match, and how.
 
 [060]
@@ -20,6 +21,7 @@ heard = true
 [091]
 topic = "brakes"
 heard = true
+note = "The second byte shows the brake pedal and probably cruise control."
 
 [100]
 topic = "wake-up call"
@@ -29,6 +31,7 @@ heard = true
 topic = "engine and road speed"
 heard = true
 confirmed = { "engine" = "Changed when the engine started", "engine speed" = "169 rpm cranking, 1450 rpm cold idle, 725 rpm warm idle" }
+note = "The seventh byte looks like intake pressure: 46 at idle, 163 on a hard rev, 9 after lifting off, and 0 before the engine starts. Not yet compared with another gauge."
 
 [130]
 topic = ""
@@ -36,6 +39,14 @@ heard = true
 
 [140]
 topic = "charging status"
+heard = true
+
+[143]
+topic = ""
+heard = true
+
+[144]
+topic = ""
 heard = true
 
 [160]
@@ -59,6 +70,10 @@ heard = true
 topic = "body status"
 heard = true
 
+[211]
+topic = ""
+heard = true
+
 [212]
 topic = ""
 heard = true
@@ -74,6 +89,7 @@ heard = true
 [290]
 topic = "turn signal and wiper stalks"
 heard = true
+note = "The fourth byte is a code for the steering wheel button being held. Which button has which code is still needed."
 
 [300]
 topic = "light switch and dimmer"
@@ -83,6 +99,7 @@ confirmed = { "headlights" = "Followed the owner working it, 2026-12-21 19:12", 
 [310]
 topic = "display settings"
 heard = true
+note = "Follows some of the steering wheel buttons. The fifth byte also went from 08 to 20 while buttons or cruise control were pressed."
 
 [320]
 topic = "driver door"
@@ -97,6 +114,7 @@ confirmed = { "passenger lock state" = "Changed when the car was locked with the
 [340]
 topic = "rear left door"
 heard = true
+note = "Did not follow the fob when the other three doors locked. Check by hand whether this door locks."
 
 [350]
 topic = "rear right door"
@@ -129,6 +147,7 @@ confirmed = { "air conditioning" = "Followed the owner working it, 2026-12-21 19
 [430]
 topic = ""
 heard = true
+note = "The second byte rises when the engine starts and drifts down at idle. It ignores throttle blips."
 
 [440]
 topic = "body fault alerts"
@@ -158,6 +177,7 @@ heard = false
 [490]
 topic = "doors, trunk, hood"
 heard = true
+note = "Always says the hood is open, even after opening and closing it, so its meaning on a 2008 is unproven."
 
 [520]
 topic = "clock"
@@ -173,8 +193,9 @@ topic = "body warnings"
 heard = true
 
 [535]
-topic = "fuel level"
+topic = "fuel"
 heard = true
+note = "The first three bytes count up only while the engine runs, faster when it is cold, so they look like fuel used and not how full the tank is. The last byte stayed at 6C, and could be. Not yet compared with the fuel gauge."
 
 [570]
 topic = "steering column module health"
@@ -242,6 +263,10 @@ heard = true
 
 [622]
 topic = "module heartbeat"
+heard = true
+
+[623]
+topic = ""
 heard = true
 
 [625]
