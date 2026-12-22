@@ -25,6 +25,13 @@ come back on 0x540 or 0x640 plus the same number. No connection to the Tech2's i
 | Exhaust temperature | May only be a value the engine computer calculates; look for it on the Tech2 |
 | Boost | Compare with the intake pressure already seen on the body bus in message 0x108 |
 
+## Putting our own data on the car's display
+
+[eSID3](https://maptun.com/p/esid3-for-saab-9-3-my2007-2014-E003) shows it can be done on 2007-2012 cars from the
+OBD-II socket alone: boost, torque, knock, misfires, ignition and all modules' trouble codes, worked from the steering
+wheel buttons. How it writes to the display is not public. To find out: map the steering wheel buttons, record which
+messages come with each text the car shows by itself, then try our own with the transmit hardware.
+
 ## Rules
 
 - Reading comes first. Nothing is sent to a module until the same request has been seen from the Tech2 or is documented.
