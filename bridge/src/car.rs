@@ -27,6 +27,7 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
     let flag = |name, on: bool, yes, no| state(name, if on { yes } else { no });
     let fault = |name, on| flag(name, on, "FAULT", "ok");
     let be = |i: usize| u16::from_be_bytes([d[i], d[i + 1]]);
+    let lock = |bits: u8| ["unlocked", "locked", "state 2", "state 3"][bits as usize & 3];
     match (id, d.len()) {
         (0x060, 3..) => {
             let ignition = match (d[0], d[1]) {
@@ -39,6 +40,7 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
             };
             vec![state("ignition", &ignition), gauge("battery", format!("{:.1} V", d[2] as f32 / 10.0 + 3.0))]
         }
+        (0x091, 2..) => vec![flag("brake pedal", d[1] & 0x80 != 0, "pressed", "released")],
         (0x108, 6..) => vec![
             flag("engine", d[0] & 2 != 0, "running", "stopped"),
             gauge("engine speed", format!("{} rpm", be(2) / 4)),
@@ -48,20 +50,17 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
         (0x520, 6..) => vec![gauge("clock", format!("{:02}:{:02}:{:02}", d[3] & 31, d[4] & 63, d[5] & 63))],
         (0x535, 2..) => vec![gauge("fuel level", format!("{} %", d[1] as u32 * 100 / 255))],
         (0x320, 6..) => {
-            vec![state("driver lock state", &(d[0] & 3).to_string()), fault("driver door module", d[5] & 0x40 != 0)]
+            vec![state("driver lock state", lock(d[0])), fault("driver door module", d[5] & 0x40 != 0)]
         }
-        (0x330, 2..) => vec![
-            state("passenger lock state", &(d[1] >> 4 & 3).to_string()),
-            fault("passenger door module", d[0] & 0x02 != 0),
-        ],
-        (0x340, 3..) => vec![
-            state("rear left lock state", &(d[0] & 3).to_string()),
-            fault("rear left door module", d[2] & 0x20 != 0),
-        ],
-        (0x350, 3..) => vec![
-            state("rear right lock state", &(d[0] & 3).to_string()),
-            fault("rear right door module", d[2] & 0x20 != 0),
-        ],
+        (0x330, 2..) => {
+            vec![state("passenger lock state", lock(d[1] >> 4)), fault("passenger door module", d[0] & 0x02 != 0)]
+        }
+        (0x340, 3..) => {
+            vec![state("rear left lock state", lock(d[0])), fault("rear left door module", d[2] & 0x20 != 0)]
+        }
+        (0x350, 3..) => {
+            vec![state("rear right lock state", lock(d[0])), fault("rear right door module", d[2] & 0x20 != 0)]
+        }
         (0x440, 3..) => {
             let text = if d[..3] == [0, 0, 0] { "none".into() } else { format!("active: {}", hex(&d[..3])) };
             vec![state("body fault alerts", &text)]

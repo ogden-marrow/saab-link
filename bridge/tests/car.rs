@@ -34,7 +34,9 @@ fn decodes_each_opening() {
 
 #[test]
 fn decodes_locks_and_door_faults() {
-    assert_eq!(value(0x320, &[1, 0, 0, 0, 0, 0], "driver lock state"), "1");
+    assert_eq!(value(0x320, &[1, 0, 0, 0, 0, 0], "driver lock state"), "locked");
+    assert_eq!(value(0x330, &[1, 0x10], "passenger lock state"), "locked");
+    assert_eq!(value(0x091, &[0x60, 0x80, 0, 0], "brake pedal"), "pressed");
     assert_eq!(value(0x320, &[1, 0, 0, 0, 0, 0x40], "driver door module"), "FAULT");
     assert_eq!(value(0x330, &[0x02, 0x10], "passenger door module"), "FAULT");
     assert_eq!(value(0x350, &[1, 0, 0], "rear right door module"), "ok");

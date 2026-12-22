@@ -14,11 +14,15 @@ topic = "airbag status"
 heard = true
 
 [090]
-topic = ""
+topic = "ignition switch module"
 heard = true
 
 [091]
-topic = ""
+topic = "brakes"
+heard = true
+
+[100]
+topic = "wake-up call"
 heard = true
 
 [108]
@@ -35,7 +39,7 @@ topic = "charging status"
 heard = true
 
 [160]
-topic = ""
+topic = "cooling and powertrain alerts"
 heard = true
 
 [170]
@@ -64,11 +68,11 @@ topic = "steering column"
 heard = true
 
 [230]
-topic = ""
+topic = "automatic gear display"
 heard = true
 
 [290]
-topic = ""
+topic = "turn signal and wiper stalks"
 heard = true
 
 [300]
@@ -82,10 +86,12 @@ heard = true
 [320]
 topic = "driver door"
 heard = true
+confirmed = { "driver lock state" = "Changed when the car was locked with the fob" }
 
 [330]
 topic = "passenger door"
 heard = true
+confirmed = { "passenger lock state" = "Changed when the car was locked with the fob" }
 
 [340]
 topic = "rear left door"
@@ -94,13 +100,14 @@ heard = true
 [350]
 topic = "rear right door"
 heard = true
+confirmed = { "rear right lock state" = "Changed when the car was locked with the fob" }
 
 [370]
 topic = "front lamps"
 heard = true
 
 [375]
-topic = ""
+topic = "front relays and headlamp washer"
 heard = true
 
 [380]
@@ -128,7 +135,7 @@ topic = "outside temperature"
 heard = true
 
 [450]
-topic = ""
+topic = "odometer"
 heard = true
 
 [460]
@@ -136,7 +143,7 @@ topic = "dash lighting"
 heard = true
 
 [470]
-topic = ""
+topic = "roof status"
 heard = true
 
 [481]
@@ -157,7 +164,7 @@ topic = "tire pressure"
 heard = true
 
 [532]
-topic = ""
+topic = "body warnings"
 heard = true
 
 [535]
