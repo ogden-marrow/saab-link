@@ -51,6 +51,10 @@ follow clockwise. Pin 19 is the centre. On the socket they run anticlockwise.
 The dividers match these speeds with the 24.117 MHz clock that the program sets (32,768 Hz × 736). At 115,200 the real speed is
 107,666, which is 6.5% off, so avoid it.
 
+On the processor (144-pin package, [datasheet](https://www.nxp.com/docs/en/data-sheet/MC68331TS.pdf) figure 3): **TXD is pin 75, RXD is pin 76**,
+and pin 74 beside them is ground. With the round pin 1 mark at the top left, they are on the right edge: 74 is second from the bottom, 75 third, 76 fourth.
+The debug signals are pins 77 to 79 and 81, reset is 92. Where TXD and RXD go from there is not traced yet.
+
 ## Messages (read)
 
 ```
