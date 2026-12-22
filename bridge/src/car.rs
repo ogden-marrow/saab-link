@@ -40,7 +40,21 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
             };
             vec![state("ignition", &ignition), gauge("battery", format!("{:.1} V", d[2] as f32 / 10.0 + 3.0))]
         }
-        (0x091, 2..) => vec![flag("brake pedal", d[1] & 0x80 != 0, "pressed", "released")],
+        (0x091, 2..) => vec![
+            flag("brake pedal", d[1] & 0x80 != 0, "pressed", "released"),
+            flag("cruise control", d[1] & 0x20 != 0, "on", "off"),
+        ],
+        (0x300, 2..) => vec![
+            flag("headlights", d[1] & 0x10 != 0, "on", "off"),
+            state("dimmer button", ["none", "up", "down", "both"][d[1] as usize & 3]),
+        ],
+        (0x370, 1..) => vec![
+            flag("front fog lights", d[0] & 0x40 != 0, "on", "off"),
+            flag("reverse gear", d[0] & 1 != 0, "engaged", "off"),
+        ],
+        (0x380, 2..) => vec![flag("rear fog lights", d[1] & 0x20 != 0, "on", "off")],
+        (0x400, 1..) => vec![flag("air conditioning", d[0] & 0x08 != 0, "on", "off")],
+        (0x460, 1..) => vec![flag("night panel", d[0] & 0x40 != 0, "on", "off")],
         (0x108, 6..) => vec![
             flag("engine", d[0] & 2 != 0, "running", "stopped"),
             gauge("engine speed", format!("{} rpm", be(2) / 4)),

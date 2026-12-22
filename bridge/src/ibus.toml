@@ -76,8 +76,9 @@ topic = "turn signal and wiper stalks"
 heard = true
 
 [300]
-topic = "exterior lights"
+topic = "light switch and dimmer"
 heard = true
+confirmed = { "headlights" = "Followed the owner working it, 2026-12-21 19:12", "dimmer button" = "Followed the owner working it, 2026-12-21 19:12" }
 
 [310]
 topic = "display settings"
@@ -103,8 +104,9 @@ heard = true
 confirmed = { "rear right lock state" = "Changed when the car was locked with the fob" }
 
 [370]
-topic = "front lamps"
+topic = "front lamps and reverse"
 heard = true
+confirmed = { "front fog lights" = "Followed the owner working it, 2026-12-21 19:12", "reverse gear" = "Followed the owner working it, 2026-12-21 19:12" }
 
 [375]
 topic = "front relays and headlamp washer"
@@ -113,6 +115,7 @@ heard = true
 [380]
 topic = "brake and rear lamps"
 heard = true
+confirmed = { "rear fog lights" = "Followed the owner working it, 2026-12-21 19:12" }
 
 [390]
 topic = "cluster warnings"
@@ -121,6 +124,7 @@ heard = true
 [400]
 topic = "air conditioning"
 heard = true
+confirmed = { "air conditioning" = "Followed the owner working it, 2026-12-21 19:12" }
 
 [430]
 topic = ""
@@ -141,6 +145,7 @@ heard = true
 [460]
 topic = "dash lighting"
 heard = true
+confirmed = { "night panel" = "Followed the owner working it, 2026-12-21 19:12" }
 
 [470]
 topic = "roof status"

@@ -149,3 +149,21 @@ fn everything_marked_confirmed_in_the_database_is_a_reading_the_decoder_produces
     }
     assert_eq!(topic(0x490), "doors, trunk, hood");
 }
+
+#[test]
+fn decodes_the_controls_worked_in_the_first_sequence() {
+    for (id, off, on, name) in [
+        (0x300, &[0x00, 0x20, 0x00][..], &[0x00, 0x10, 0x00][..], "headlights"),
+        (0x370, &[0x00, 0x80, 0, 0], &[0x40, 0x80, 0, 0], "front fog lights"),
+        (0x370, &[0x00, 0x80, 0, 0], &[0x01, 0x80, 0, 0], "reverse gear"),
+        (0x380, &[0x20, 0x00, 0, 0, 0, 1], &[0x20, 0x20, 0, 0, 0, 1], "rear fog lights"),
+        (0x400, &[0x10, 0, 0x76], &[0x08, 0, 0x76], "air conditioning"),
+        (0x460, &[0, 0, 0, 0, 0x1A], &[0x40, 0, 0, 0, 0x1A], "night panel"),
+        (0x091, &[0x60, 0, 0, 0], &[0x60, 0x20, 0, 0], "cruise control"),
+    ] {
+        assert_ne!(value(id, on, name), "off", "{name}");
+        assert_eq!(value(id, off, name), "off", "{name}");
+    }
+    assert_eq!(value(0x300, &[0, 0x0A, 0], "dimmer button"), "down");
+    assert_eq!(value(0x300, &[0, 0x09, 0], "dimmer button"), "up");
+}
