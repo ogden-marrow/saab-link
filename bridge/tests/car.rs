@@ -52,6 +52,7 @@ fn decodes_engine_data_and_temperature() {
     assert_eq!(value(0x108, &idle, "engine"), "running");
     assert_eq!(value(0x108, &idle, "engine speed"), "1450 rpm");
     assert_eq!(value(0x108, &idle, "road speed"), "0.0 km/h");
+    assert_eq!(value(0x108, &idle, "intake pressure"), "46 kPa");
     assert_eq!(value(0x170, &[0x04, 0x53, 0x15], "coolant temperature"), "43 °C");
     assert_eq!(value(0x520, &[0x07, 0x05, 0x07, 0x13, 0x01, 0x3A], "clock"), "19:01:58");
     assert_eq!(value(0x445, &[0, 0x64, 0, 0], "outside temperature"), "10.0 °C");
