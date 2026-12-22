@@ -22,14 +22,14 @@ Listens to the body bus of the owner's 2008 Saab 9-3 through a Raspberry Pi Pico
 It can only listen: it cannot send commands to the car, read stored trouble codes or see the engine bus. \
 Start with link_status. To learn what a control does, ask the person to operate it, then call what_changed. \
 Named values come from documentation of 2003-2006 cars, so treat a meaning as unconfirmed until the car \
-has been seen to match it. The known fault: 'Theft protection failure', a driver door that sometimes does \
+has been seen to match it. The owner can watch live at http://localhost:9440. The known fault: 'Theft protection failure', a driver door that sometimes does \
 not lock from the fob, and an alarm that sometimes sounds on locking.";
 
 #[derive(Default)]
-struct State {
-    car: Car,
+pub struct State {
+    pub car: Car,
     build: Option<Build>,
-    status: Option<Status>,
+    pub status: Option<Status>,
     previous: Option<Status>,
     lost_packets: u32,
     problem: String,
@@ -170,6 +170,7 @@ pub async fn run() -> Result<()> {
             tokio::time::sleep(Duration::from_secs(1)).await;
         }
     });
+    tokio::spawn(crate::dashboard::serve(state.clone()));
     let server = Server { state, updates, tool_router: Server::tool_router() };
     server.serve(rmcp::transport::stdio()).await?.waiting().await?;
     Ok(())

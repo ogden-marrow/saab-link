@@ -1,0 +1,253 @@
+# Every message known or heard on the 9-3's body bus (33.3 kbps, OBD pin 1).
+#
+# topic      What it is about, from 2003-2006 documentation unless confirmed. Empty: unknown.
+# heard      Seen on this 2008 car.
+# confirmed  Readings this car has been seen to match, and how.
+
+[060]
+topic = "ignition and battery"
+heard = true
+confirmed = { "ignition" = "Key on, cranking and running seen in turn", "battery" = "12.0 V at rest, dipped to 10.1 V cranking, 13.9 V charging" }
+
+[070]
+topic = "airbag status"
+heard = true
+
+[090]
+topic = ""
+heard = true
+
+[091]
+topic = ""
+heard = true
+
+[108]
+topic = "engine and road speed"
+heard = true
+confirmed = { "engine" = "Changed when the engine started", "engine speed" = "169 rpm cranking, 1450 rpm cold idle, 725 rpm warm idle" }
+
+[130]
+topic = ""
+heard = true
+
+[140]
+topic = "charging status"
+heard = true
+
+[160]
+topic = ""
+heard = true
+
+[170]
+topic = "coolant temperature"
+heard = true
+confirmed = { "coolant temperature" = "Climbed steadily from 43 to 72 C after a cold start" }
+
+[175]
+topic = ""
+heard = true
+
+[190]
+topic = ""
+heard = true
+
+[210]
+topic = "body status"
+heard = true
+
+[212]
+topic = ""
+heard = true
+
+[220]
+topic = "steering column"
+heard = true
+
+[230]
+topic = ""
+heard = true
+
+[290]
+topic = ""
+heard = true
+
+[300]
+topic = "exterior lights"
+heard = true
+
+[310]
+topic = "display settings"
+heard = true
+
+[320]
+topic = "driver door"
+heard = true
+
+[330]
+topic = "passenger door"
+heard = true
+
+[340]
+topic = "rear left door"
+heard = true
+
+[350]
+topic = "rear right door"
+heard = true
+
+[370]
+topic = "front lamps"
+heard = true
+
+[375]
+topic = ""
+heard = true
+
+[380]
+topic = "brake and rear lamps"
+heard = true
+
+[390]
+topic = "cluster warnings"
+heard = true
+
+[400]
+topic = "air conditioning"
+heard = true
+
+[430]
+topic = ""
+heard = true
+
+[440]
+topic = "body fault alerts"
+heard = false
+
+[445]
+topic = "outside temperature"
+heard = true
+
+[450]
+topic = ""
+heard = true
+
+[460]
+topic = "dash lighting"
+heard = true
+
+[470]
+topic = ""
+heard = true
+
+[481]
+topic = "alarm or body sensors"
+heard = false
+
+[490]
+topic = "doors, trunk, hood"
+heard = true
+
+[520]
+topic = "clock"
+heard = true
+confirmed = { "clock" = "Matched the time of day; the date in the car is wrong" }
+
+[530]
+topic = "tire pressure"
+heard = true
+
+[532]
+topic = ""
+heard = true
+
+[535]
+topic = "fuel level"
+heard = true
+
+[570]
+topic = "steering column module health"
+heard = false
+
+[571]
+topic = "body control module health"
+heard = true
+
+[573]
+topic = "driver door module health"
+heard = false
+
+[574]
+topic = "driver seat module health"
+heard = false
+
+[575]
+topic = "climate control health"
+heard = false
+
+[576]
+topic = "instrument cluster health"
+heard = false
+
+[577]
+topic = "parking assist health"
+heard = false
+
+[578]
+topic = "passenger door module health"
+heard = false
+
+[57A]
+topic = "rear electrical center health"
+heard = false
+
+[57B]
+topic = "rear left door module health"
+heard = false
+
+[57C]
+topic = "rear right door module health"
+heard = false
+
+[57D]
+topic = "airbag module health"
+heard = false
+
+[57F]
+topic = "sunroof module health"
+heard = false
+
+[580]
+topic = "tire pressure module health"
+heard = false
+
+[582]
+topic = "underhood electrical center health"
+heard = false
+
+[621]
+topic = "module heartbeat"
+heard = true
+
+[622]
+topic = "module heartbeat"
+heard = true
+
+[625]
+topic = "module heartbeat"
+heard = true
+
+[62A]
+topic = "module heartbeat"
+heard = true
+
+[63F]
+topic = "module heartbeat"
+heard = false
+
+[690]
+topic = "vehicle identification, part 1"
+heard = true
+
+[700]
+topic = "vehicle identification, part 2"
+heard = true

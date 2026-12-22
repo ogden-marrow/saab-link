@@ -4,7 +4,9 @@
 //! 2003-2006 cars. This car is a 2008, so treat a meaning as a lead until it is seen to match.
 
 use saab_core::wire::{Stamped, Status};
+use serde::Deserialize;
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::LazyLock;
 
 /// About ten minutes of a busy bus.
 const HISTORY: usize = 200_000;
@@ -31,17 +33,20 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
                 (0x00, 0x00) => "off".into(),
                 (0x40, 0x00) => "key in".into(),
                 (_, 0x20) => "accessory".into(),
-                (_, 0x60) => "on".into(),
-                (_, 0xA0) => "engine running".into(),
+                (_, 0x60 | 0xA0) => "on".into(),
+                (_, 0xE0) => "cranking".into(),
                 (a, b) => format!("unknown ({a:02X} {b:02X})"),
             };
-            vec![state("ignition", &ignition), gauge("battery", format!("{:.1} V", d[2] as f32 / 10.0))]
+            vec![state("ignition", &ignition), gauge("battery", format!("{:.1} V", d[2] as f32 / 10.0 + 3.0))]
         }
         (0x108, 6..) => vec![
-            gauge("engine speed", format!("{} rpm", be(1))),
-            gauge("road speed", format!("{:.1} km/h", be(3) as f32 / 10.0)),
-            flag("check engine light", d[5] & 1 != 0, "on", "off"),
+            flag("engine", d[0] & 2 != 0, "running", "stopped"),
+            gauge("engine speed", format!("{} rpm", be(2) / 4)),
+            gauge("road speed", format!("{:.1} km/h", be(4) as f32 / 10.0)),
         ],
+        (0x170, 2..) => vec![gauge("coolant temperature", format!("{} °C", d[1] as i32 - 40))],
+        (0x520, 6..) => vec![gauge("clock", format!("{:02}:{:02}:{:02}", d[3] & 31, d[4] & 63, d[5] & 63))],
+        (0x535, 2..) => vec![gauge("fuel level", format!("{} %", d[1] as u32 * 100 / 255))],
         (0x320, 6..) => {
             vec![state("driver lock state", &(d[0] & 3).to_string()), fault("driver door module", d[5] & 0x40 != 0)]
         }
@@ -75,6 +80,31 @@ pub fn decode(id: u32, d: &[u8]) -> Vec<Reading> {
         },
         _ => vec![],
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Entry {
+    pub topic: String,
+    /// Seen on this car.
+    pub heard: bool,
+    /// Readings this car has been seen to match, and how. The rest come from 2003-2006 documentation.
+    #[serde(default)]
+    pub confirmed: BTreeMap<String, String>,
+}
+
+/// The message database, `ibus.toml`.
+pub static DATABASE: LazyLock<BTreeMap<u32, Entry>> = LazyLock::new(|| {
+    let entries: BTreeMap<String, Entry> = toml::from_str(include_str!("ibus.toml")).expect("ibus.toml is valid");
+    entries.into_iter().map(|(id, e)| (u32::from_str_radix(&id, 16).expect("IDs are hex"), e)).collect()
+});
+
+pub fn confirmed(name: &str) -> bool {
+    DATABASE.values().any(|e| e.confirmed.contains_key(name))
+}
+
+pub fn topic(id: u32) -> &'static str {
+    DATABASE.get(&id).map_or("", |e| &e.topic)
 }
 
 fn module_health_name(id: u32) -> Option<&'static str> {

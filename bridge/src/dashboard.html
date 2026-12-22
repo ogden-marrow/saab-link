@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Saab Link</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1210;--panel:#151c19;--line:#26312c;--text:#e6eee9;--dim:#8fa198;--go:#5fd39a;--warn:#ffb454}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;margin-bottom:16px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--dim);font-weight:600}
+#link{color:var(--warn)}#link.on{color:var(--go)}#bus{color:var(--dim)}
+#gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
+.g,section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.g b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.15}.g span{color:var(--dim)}
+main{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+@media(max-width:800px){main{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse}td{padding:4px 8px 4px 0;border-top:1px solid var(--line);vertical-align:top}
+tr:first-child td{border-top:0}td:last-child{text-align:right}
+.warn{color:var(--warn);font-weight:600}.dim{color:var(--dim)}
+#raw{grid-column:1/-1;overflow-x:auto}#raw td{font-family:ui-monospace,monospace;font-size:14px;white-space:nowrap}
+#raw td:nth-child(2){font-family:inherit;color:var(--dim)}
+i{font-style:normal;border-radius:3px;padding:1px 2px}i.hot{background:var(--warn);color:#111}
+</style>
+<header><h1>Saab 9-3</h1><span id="link">Connecting</span><span id="bus"></span></header>
+<div id="gauges"></div>
+<main>
+<section><h2>State</h2><table id="state"></table><p class="dim">* Not yet confirmed on this car.</p></section>
+<section><h2>What just happened</h2><table id="events"></table></section>
+<section id="raw"><h2>Every message. Bytes light up when they change.</h2><table id="messages"></table></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),big=["engine speed","road speed","battery","coolant temperature","outside temperature","fuel level","clock"];
+const seen={},esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
+const star=r=>r.confirmed?"":" *",when=ms=>ms<60000?(ms/1000).toFixed(1)+" s ago":Math.round(ms/60000)+" min ago";
+async function tick(){
+  let s;try{s=await(await fetch("state")).json()}catch{s={connected:false,gone:true}}
+  $("link").className=s.connected?"on":"";
+  $("link").textContent=s.gone?"Saab Link is not running":s.connected?"Live":"Looking for the Pico";
+  if(s.gone)return;
+  $("bus").textContent=s.status?`${s.status.frames.toLocaleString()} messages, ${s.status.errors} corrupted, bus ${(s.status.low/1000).toFixed(1)} to ${(s.status.high/1000).toFixed(1)} V`:"";
+  const by=Object.fromEntries(s.readings.map(r=>[r.name,r]));
+  $("gauges").innerHTML=big.filter(n=>by[n]).map(n=>`<div class="g"><b>${esc(by[n].value)}</b><span>${n}${star(by[n])}</span></div>`).join("");
+  $("state").innerHTML=s.readings.filter(r=>!big.includes(r.name)).map(r=>`<tr><td>${r.name}${star(r)}</td><td class="${/^(open|FAULT|active)/.test(r.value)?"warn":""}">${esc(r.value)}</td></tr>`).join("");
+  $("events").innerHTML=s.events.map(e=>`<tr><td>${e.name}: ${esc(e.from)} → <b>${esc(e.to)}</b></td><td class="dim">${when(e.ago)}</td></tr>`).join("")||'<tr><td class="dim">Nothing yet. Open a door or press the fob.</td></tr>';
+  const t=Date.now();
+  $("messages").innerHTML=s.messages.map(m=>{
+    const old=seen[m.id]||(seen[m.id]={b:[],t:[]}),bytes=m.data.split(" ").map((b,i)=>{
+      if(old.b[i]!==undefined&&old.b[i]!==b)old.t[i]=t;old.b[i]=b;
+      return `<i class="${t-(old.t[i]||0)<2000?"hot":""}">${b}</i>`}).join(" ");
+    return `<tr><td>${m.id}</td><td>${m.topic}</td><td>${bytes}</td><td class="dim">${m.count}</td></tr>`}).join("");
+}
+(async()=>{for(;;){await tick();await new Promise(r=>setTimeout(r,400))}})();
+</script>
+</html>

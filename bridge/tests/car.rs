@@ -12,10 +12,14 @@ fn value(id: u32, data: &[u8], name: &str) -> String {
 
 #[test]
 fn decodes_ignition_and_battery() {
-    assert_eq!(value(0x060, &[0x00, 0xA0, 0x8A], "ignition"), "engine running");
+    // Recorded from the car: key on, cranking, then charging.
+    assert_eq!(value(0x060, &[0x00, 0xA0, 0x5A], "ignition"), "on");
+    assert_eq!(value(0x060, &[0x00, 0xE0, 0x47], "ignition"), "cranking");
     assert_eq!(value(0x060, &[0x00, 0x60, 0x7B], "ignition"), "on");
     assert_eq!(value(0x060, &[0x00, 0x00, 0x7B], "ignition"), "off");
-    assert_eq!(value(0x060, &[0x00, 0xA0, 0x8A], "battery"), "13.8 V");
+    assert_eq!(value(0x060, &[0x00, 0xA0, 0x5A], "battery"), "12.0 V");
+    assert_eq!(value(0x060, &[0x00, 0xE0, 0x47], "battery"), "10.1 V");
+    assert_eq!(value(0x060, &[0x00, 0xA0, 0x6D], "battery"), "13.9 V");
 }
 
 #[test]
@@ -38,10 +42,16 @@ fn decodes_locks_and_door_faults() {
 
 #[test]
 fn decodes_engine_data_and_temperature() {
-    let d = [1, 0x03, 0x52, 0x03, 0xE8, 1];
-    assert_eq!(value(0x108, &d, "engine speed"), "850 rpm");
-    assert_eq!(value(0x108, &d, "road speed"), "100.0 km/h");
-    assert_eq!(value(0x108, &d, "check engine light"), "on");
+    // Recorded from the car: cranking, then a cold idle.
+    let cranking = [0x01, 0x00, 0x02, 0xA6, 0x00, 0x00, 0x53];
+    let idle = [0x03, 0x00, 0x16, 0xA8, 0x00, 0x00, 0x2E];
+    assert_eq!(value(0x108, &cranking, "engine"), "stopped");
+    assert_eq!(value(0x108, &cranking, "engine speed"), "169 rpm");
+    assert_eq!(value(0x108, &idle, "engine"), "running");
+    assert_eq!(value(0x108, &idle, "engine speed"), "1450 rpm");
+    assert_eq!(value(0x108, &idle, "road speed"), "0.0 km/h");
+    assert_eq!(value(0x170, &[0x04, 0x53, 0x15], "coolant temperature"), "43 °C");
+    assert_eq!(value(0x520, &[0x07, 0x05, 0x07, 0x13, 0x01, 0x3A], "clock"), "19:01:58");
     assert_eq!(value(0x445, &[0, 0x64, 0, 0], "outside temperature"), "10.0 °C");
 }
 
@@ -68,8 +78,8 @@ fn state_changes_become_events_but_fast_gauges_do_not() {
     car.observe(f(0, 0x490, &[0, 0]));
     car.observe(f(500, 0x490, &[0, 0]));
     car.observe(f(1000, 0x490, &[1, 0]));
-    car.observe(f(1100, 0x108, &[1, 0x03, 0x52, 0, 0, 0]));
-    car.observe(f(1200, 0x108, &[1, 0x03, 0x60, 0, 0, 0]));
+    car.observe(f(1100, 0x108, &[3, 0, 0x16, 0xA8, 0, 0, 0]));
+    car.observe(f(1200, 0x108, &[3, 0, 0x16, 0x20, 0, 0, 0]));
     let events: Vec<_> = car.events().map(|e| (e.ms, e.name, e.from.as_str(), e.to.as_str())).collect();
     assert_eq!(events, [(1000, "driver door", "closed", "open")]);
 }
@@ -125,4 +135,15 @@ fn diagnosis_explains_common_wiring_mistakes() {
     assert!(say(s(0, 50, 0, 4100)).contains("corrupted"));
     assert!(say(s(0, 0, 0, 1500)).contains("weak"));
     assert!(say(Status { overruns: 9, ..s(100, 0, 0, 4100) }).contains("fell behind"));
+}
+
+#[test]
+fn everything_marked_confirmed_in_the_database_is_a_reading_the_decoder_produces() {
+    for (&id, entry) in DATABASE.iter() {
+        let names: Vec<_> = decode(id, &[0; 8]).iter().map(|r| r.name).collect();
+        for name in entry.confirmed.keys() {
+            assert!(entry.heard && names.contains(&name.as_str()), "{id:03X} {name}");
+        }
+    }
+    assert_eq!(topic(0x490), "doors, trunk, hood");
 }

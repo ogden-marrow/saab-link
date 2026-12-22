@@ -1,0 +1,23 @@
+# Towards an open Tech2
+
+The Pico can only listen today. Each step below is useful by itself.
+
+| Step | Gives | Needs |
+|---|---|---|
+| 1. Map the body bus | Live state of doors, locks, lights, climate | Nothing new |
+| 2. Learn from a real Tech2 | Which requests it sends for each screen, and the answers | OBD-II splitter cable |
+| 3. Read trouble codes and live data | Stored faults from body modules | Single-wire CAN transceiver (NCV7356 or TH8056) |
+| 4. Engine bus | Engine and gearbox faults and data | High-speed CAN transceiver on OBD pins 6 and 14 |
+| 5. Test parts | Lock motors, siren, lamps on command | Steps 2 and 3 |
+
+## Learning from the Tech2
+
+Tech2 and Pico share the OBD-II port through the splitter. Open one Tech2 screen at a time and note the time and
+the screen name. The Pico records the conversation. Requests go out on 0x240 plus a module number, and answers
+come back on 0x540 or 0x640 plus the same number. No connection to the Tech2's insides is needed.
+
+## Rules
+
+- Reading comes first. Nothing is sent to a module until the same request has been seen from the Tech2 or is documented.
+- Never send while the car is moving.
+- Keys, immobilizer and pairing modules are out of scope. They stay with the real Tech2 and Saab's authorised access.
