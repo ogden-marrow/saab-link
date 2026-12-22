@@ -71,9 +71,8 @@ impl Batch {
         if self.0.len() + RECORD_HEADER + s.frame.data.len() > MAX_PACKET {
             return false;
         }
-        let id = s.frame.id
-            | if s.frame.extended { EXTENDED } else { 0 }
-            | if s.bus == Bus::Engine { ENGINE } else { 0 };
+        let id =
+            s.frame.id | if s.frame.extended { EXTENDED } else { 0 } | if s.bus == Bus::Engine { ENGINE } else { 0 };
         let _ = self.0.extend_from_slice(&s.ms.to_le_bytes());
         let _ = self.0.extend_from_slice(&id.to_le_bytes());
         let _ = self.0.push(s.frame.data.len() as u8);

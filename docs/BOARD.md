@@ -62,7 +62,7 @@ against its pin with a multimeter, since colours vary, and insulate the ones not
 
 `hardware/enclosure/` holds a two-part printed case: `base.stl` and `lid.stl`, both without supports. Use PETG or ASA;
 PLA softens in a hot car. The board, base and lid share four M2 x 12 self-tapping screws from below. Tie each cable to its anchor inside
-before closing. The lid needs the terminals' wires bent flat. The START hole is a thin skin to push out if J2 is used.
+before closing. The START hole is a thin skin to push out if J2 is used.
 The two ears take a cable tie or velcro. Fit is checked against the board file; nothing has been printed yet.
 
 ## Firmware
