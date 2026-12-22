@@ -7,6 +7,7 @@ How sure each part is:
 
 - **Seen**: on the board we opened.
 - **Read**: from the CANdi's own program, as stored on a Tech 2 card. Not yet tried on a real CANdi.
+- **Emulated**: the CANdi's program gave this answer when run on a PC, with no CAN chips or flash attached.
 - **Reported**: from another project or the manual.
 
 Not known yet: which connector pins carry the serial link, its voltage at the connector, and what most commands do.
@@ -42,7 +43,7 @@ follow clockwise. Pin 19 is the centre. On the socket they run anticlockwise.
   processors; the same registers are used in the program).
 - One side talks at a time: the CANdi turns its receiver off while it sends (read).
 - Each message ends with a UART break (read, and reported by ICM67).
-- The program keeps the speed the boot code left, or uses 19,200 baud if it does not recognise it (read).
+- The program keeps the speed the boot code left, or uses 19,200 baud if it does not recognise it (emulated).
 
 | Speed, baud | 8192 | 9600 | 10400 | 19200 | 38400 | 57600 | 62500 | 83333 | 115200 | 125000 | 250000 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -55,7 +56,7 @@ On the processor (144-pin package, [datasheet](https://www.nxp.com/docs/en/data-
 and pin 74 beside them is ground. With the round pin 1 mark at the top left, they are on the right edge: 74 is second from the bottom, 75 third, 76 fourth.
 The debug signals are pins 77 to 79 and 81, reset is 92. Where TXD and RXD go from there is not traced yet.
 
-## Messages (read)
+## Messages (emulated)
 
 ```
 to the CANdi:    command  [number]            data...  checksum  break
@@ -65,8 +66,8 @@ from the CANdi:  command  [number]  result    data...  checksum  break
 - All bytes, checksum included, add up to 0 (mod 256).
 - `command`: the top five bits are the command. Bits 1 and 2 come back unchanged in the reply. Bit 0 is set in replies.
 - `number` is only there when the command's top bit is set.
-- Some replies have 2 or 4 extra bytes between result and data, or 2 after the data. Their meaning is unknown.
-- A second format exists, with a length byte (plus 0x55) after the first byte and no break. It looks like GM's older 8192 baud one.
+- Some replies have 2 or 4 extra bytes between result and data, or 2 after the data. Their meaning is unknown (read).
+- A second format exists, with a length byte (plus 0x55) after the first byte and no break. It looks like GM's older 8192 baud one (read).
 
 | Command | Numbers |
 |---|---|
@@ -77,13 +78,30 @@ from the CANdi:  command  [number]  result    data...  checksum  break
 | 98 | 01, 02 |
 | A0 | 01 to 04 |
 
-Numbers are hexadecimal. Only one is identified: **80 09** sets the speed, given in baud as two or three bytes, highest first.
+Numbers are hexadecimal. These are identified, with examples that include the checksum:
+
+| Command | Data | Does | Example | Reply |
+|---|---|---|---|---|
+| 90 03 | none | Says what it is | `90 03 6d` | `91 03 00`, "CANdi Application", `00 34 35 d0` |
+| 80 01 | address (3 bytes), length (2) | Reads memory | `80 01 01 8c 9c 00 04 52` | `81 01 00 43 41 4e 64 48` |
+| 80 02 | address (3), bytes | Writes memory | `80 02 13 00 00 aa bb 06` | `81 02 00 7d` |
+| 80 03 | address (3), length (2) | Clears memory | `80 03 13 00 00 00 01 69` | `81 03 00 7c` |
+| 80 09 | baud (3) | Sets the speed | `80 09 00 96 00 e1` (38,400) | `81 09 00 76` |
+
+**Never send 80 02 or 80 03 with an address from 010000 to 01FFFF.** The CANdi's own program is there. In the emulator the clear was
+accepted, and on a real CANdi it might erase the program.
+
+The speed also works as two bytes, but only below 32,768 baud. 38 gets no reply. The commands that use the CAN buses are not identified yet.
 
 | Result | Meaning |
 |---|---|
+| 00 | Done |
 | 81 | Bad checksum |
 | 82 | Unknown command |
-| 87 | Not allowed right now |
+| 83 | Data missing or not valid |
+| 85 | Write failed |
+| 87 | Not allowed right now (read) |
+| 40, D0, D2, D3 | Unknown |
 
 ## CAN side
 
@@ -95,6 +113,7 @@ Controller 1 is by elimination the medium-speed bus.
 1. Photographed the board and read the chips.
 2. Found ICM67, which runs the original CANdi program in an emulator. That gave the processor, the memory layout and the link type.
 3. Disassembled the CANdi program from a Tech 2 card image: the serial driver, speed table, message check and command table.
+4. Ran that program in a small emulator on a PC and sent it every command in the table, with different lengths of data.
 
 The program belongs to Vetronix/Bosch and is not included here. ICM67 has a non-commercial licence, and none of its code is copied.
 
@@ -102,4 +121,4 @@ The program belongs to Vetronix/Bosch and is not included here. ICM67 has a non-
 
 1. Trace the processor's serial pins to the round connector, unpowered, and measure their voltage.
 2. Listen to a Tech 2 and a CANdi starting up, to learn the wake-up and the first commands.
-3. Send one harmless message from a Pico. An unknown command should come back with result 82.
+3. Send `90 03 6d` and a break from a Pico. It changes nothing, and the CANdi should answer with its name.
