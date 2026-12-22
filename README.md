@@ -23,6 +23,7 @@ While it runs, http://localhost:9440 shows the car live. What each message means
 [bridge/src/ibus.toml](bridge/src/ibus.toml), and every session is recorded in `~/.local/share/saab-link`.
 
 Open questions from the car are in [docs/FINDINGS.md](docs/FINDINGS.md).
+The two-way board that replaces the Pico is in [docs/BOARD.md](docs/BOARD.md). It is designed but not yet built.
 
 ## Updating the Pico over Bluetooth
 
