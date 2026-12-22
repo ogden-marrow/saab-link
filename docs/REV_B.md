@@ -73,9 +73,8 @@ What this means:
 
 - The engine computer already does the checks we want. The board should ask it, never drive the relay.
 - **A valid key must be in the ignition.** The board will not imitate or bypass it.
-- **On a manual car, someone must press the clutch.** The clutch switch is in the relay circuit, so no CAN message can replace it. The board will not bridge that switch: it is what stops the car lurching when left in gear.
-- So with factory checks intact, a manual car can be started by the board only with the key in and the clutch down. Starting it empty and unattended is not possible that way.
-- An automatic could be started from Park with the key in, if the engine computer accepts the request.
+- **This car is a manual, so someone must press the clutch.** The clutch switch is in the relay circuit, so no CAN message can replace it. The board will not bridge that switch: it is what stops the car lurching when left in gear.
+- So the board can start this car only with the key in and the clutch down: a start button for the driver, not a remote start.
 
 Still unknown:
 
@@ -152,8 +151,7 @@ Stock comes from the local parts database and must be rechecked before ordering.
 
 1. Record the P-bus with a USB CAN adapter in listen-only mode on pins 6 and 14 (#18).
 2. In that recording, find `0x140`, `0x2B0`, clutch, neutral, brake and wheel speeds during a normal start and a drive with a passenger logging.
-3. Confirm the gearbox.
-4. Choose the LTE carrier and card, then the radar.
+3. Choose the LTE carrier and card, then the radar.
 
 ## Bring-up
 
