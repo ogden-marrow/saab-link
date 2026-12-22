@@ -13,6 +13,11 @@ h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 10px;color:var(--dim);fo
 #gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px}
 .g,section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 .g b{display:block;font-size:30px;font-variant-numeric:tabular-nums;line-height:1.15}.g span{color:var(--dim)}
+#boost{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px}
+#boost b{font-size:52px;line-height:1.1;font-variant-numeric:tabular-nums;margin-right:14px}#boost span{color:var(--dim)}
+#bar{position:relative;height:26px;margin:10px 0 4px;background:var(--line);border-radius:4px}
+#bar i{position:absolute;top:0;bottom:0;padding:0;transition:left .3s,width .3s}#fill{background:var(--go)}#fill.up{background:var(--warn)}#peak{width:3px;background:var(--text)}
+#scale{display:flex;justify-content:space-between;font-size:13px}
 main{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
 @media(max-width:800px){main{grid-template-columns:1fr}}
 table{width:100%;border-collapse:collapse}td{padding:4px 8px 4px 0;border-top:1px solid var(--line);vertical-align:top}
@@ -23,6 +28,8 @@ tr:first-child td{border-top:0}td:last-child{text-align:right}
 i{font-style:normal;border-radius:3px;padding:1px 2px}i.hot{background:var(--warn);color:#111}
 </style>
 <header><h1>Saab 9-3</h1><span id="link">Connecting</span><span id="bus"></span></header>
+<div id="boost" hidden><div><b id="psi"></b><span id="kpa"></span></div>
+<div id="bar"><i id="fill"></i><i id="peak"></i></div><div id="scale"><span>-15</span><span>-10</span><span>-5</span><span>0</span><span>5</span><span>10</span><span>15</span><span>20 psi</span></div></div>
 <div id="gauges"></div>
 <main>
 <section><h2>State</h2><table id="state"></table><p class="dim">* Not yet confirmed on this car.</p></section>
@@ -30,7 +37,7 @@ i{font-style:normal;border-radius:3px;padding:1px 2px}i.hot{background:var(--war
 <section id="raw"><h2>Every message. Bytes light up when they change.</h2><table id="messages"></table></section>
 </main>
 <script>
-const $=id=>document.getElementById(id),big=["engine speed","road speed","intake pressure","battery","coolant temperature","outside temperature","fuel level","clock"];
+let peak=-99;const $=id=>document.getElementById(id),big=["engine speed","road speed","battery","coolant temperature","outside temperature","fuel level","clock"];
 const seen={},esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"})[c]);
 const star=r=>r.confirmed?"":" *",when=ms=>ms<60000?(ms/1000).toFixed(1)+" s ago":Math.round(ms/60000)+" min ago";
 async function tick(){
@@ -40,8 +47,17 @@ async function tick(){
   if(s.gone)return;
   $("bus").textContent=s.status?`${s.status.frames.toLocaleString()} messages, ${s.status.errors} corrupted, bus ${(s.status.low/1000).toFixed(1)} to ${(s.status.high/1000).toFixed(1)} V`:"";
   const by=Object.fromEntries(s.readings.map(r=>[r.name,r]));
+  const kpa=by["intake pressure"];$("boost").hidden=!kpa;
+  if(kpa){
+    // Relative to sea-level air, 101 kPa.
+    const psi=(parseFloat(kpa.value)-101)*.145,at=p=>Math.min(100,Math.max(0,(p+15)/35*100));peak=Math.max(peak,psi);
+    $("psi").textContent=(psi>0?"+":"")+psi.toFixed(1)+" psi";
+    $("kpa").textContent=`${psi>0?"boost":"vacuum"}${star(kpa)}, ${kpa.value} absolute, highest ${peak.toFixed(1)} psi`;
+    $("fill").style.left=at(Math.min(0,psi))+"%";$("fill").style.width=Math.abs(at(psi)-at(0))+"%";$("fill").className=psi>0?"up":"";
+    $("peak").style.left=at(peak)+"%";
+  }
   $("gauges").innerHTML=big.filter(n=>by[n]).map(n=>`<div class="g"><b>${esc(by[n].value)}</b><span>${n}${star(by[n])}</span></div>`).join("");
-  $("state").innerHTML=s.readings.filter(r=>!big.includes(r.name)).map(r=>`<tr><td>${r.name}${star(r)}</td><td class="${/^(open|FAULT|active)/.test(r.value)?"warn":""}">${esc(r.value)}</td></tr>`).join("");
+  $("state").innerHTML=s.readings.filter(r=>!big.includes(r.name)&&r.name!=="intake pressure").map(r=>`<tr><td>${r.name}${star(r)}</td><td class="${/^(open|FAULT|active)/.test(r.value)?"warn":""}">${esc(r.value)}</td></tr>`).join("");
   $("events").innerHTML=s.events.map(e=>`<tr><td>${e.name}: ${esc(e.from)} → <b>${esc(e.to)}</b></td><td class="dim">${when(e.ago)}</td></tr>`).join("")||'<tr><td class="dim">Nothing yet. Open a door or press the fob.</td></tr>';
   const t=Date.now();
   $("messages").innerHTML=s.messages.map(m=>{

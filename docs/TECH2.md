@@ -16,6 +16,15 @@ Tech2 and Pico share the OBD-II port through the splitter. Open one Tech2 screen
 the screen name. The Pico records the conversation. Requests go out on 0x240 plus a module number, and answers
 come back on 0x540 or 0x640 plus the same number. No connection to the Tech2's insides is needed.
 
+## Wanted from the engine bus
+
+| Reading | Expectation |
+|---|---|
+| Lambda, ignition timing | Standard OBD-II requests should return them |
+| Knock retard | Probably needs a Saab-specific request; look for it on the Tech2 |
+| Exhaust temperature | May only be a value the engine computer calculates; look for it on the Tech2 |
+| Boost | Compare with the intake pressure already seen on the body bus in message 0x108 |
+
 ## Rules
 
 - Reading comes first. Nothing is sent to a module until the same request has been seen from the Tech2 or is documented.
