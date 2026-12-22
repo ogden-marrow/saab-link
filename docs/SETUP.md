@@ -36,6 +36,8 @@ jumper wires, and USB power: the laptop or a power bank.
 Jumper pins are thinner than OBD-II contacts, so they fit loosely. Tape the wires down, and do not drive with
 them hanging near the pedals. A male OBD-II pigtail is the proper fix.
 
+To add engine data, see [ENGINE_BUS.md](ENGINE_BUS.md).
+
 ## Why this is safe for the car
 
 The only path to the bus is through 100 kΩ, too weak to disturb it, and the firmware has no code for
