@@ -8,7 +8,7 @@ use futures::StreamExt;
 use rmcp::handler::server::{router::tool::ToolRouter, wrapper::Parameters};
 use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{ServerHandler, ServiceExt, schemars, tool, tool_handler, tool_router};
-use saab_core::wire::{Packet, Status};
+use saab_core::wire::{Bus, Packet, Status};
 use serde::Deserialize;
 use std::fmt::Write as _;
 use std::io::Write as _;
@@ -210,8 +210,12 @@ async fn session(state: &Mutex<State>, updates: &mut mpsc::Receiver<Update>) -> 
                         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64();
                         for f in frames {
                             let data = hex(&f.frame.data).replace(' ', "");
-                            writeln!(log, "({now:.3}) ibus {:03X}#{data}", f.frame.id)?;
-                            s.car.observe(f);
+                            let bus = if f.bus == Bus::Body { "ibus" } else { "engine" };
+                            writeln!(log, "({now:.3}) {bus} {:03X}#{data}", f.frame.id)?;
+                            // The message map covers the body bus only.
+                            if f.bus == Bus::Body {
+                                s.car.observe(f);
+                            }
                         }
                     }
                 }

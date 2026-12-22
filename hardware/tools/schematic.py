@@ -57,18 +57,20 @@ PARTS = [
      {"1": "GND", "2": "+3V3", "3": "ESP_EN", "4": "LED_STATUS", "5": "LED_BUS", "6": "IN1", "7": "IN2", "8": "BAT_SENSE",
       "9": None, "10": "IO8", "11": "OUT1_G", "12": "OUT2_G", "13": "USB_DN", "14": "USB_DP", "15": "BOOT_BTN",
       "16": "CAN_EN", "17": "CAN_RX", "18": "CAN_TX", "19": "SW_MODE1", "20": "SW_MODE0", "21": "SW_TX", "22": None,
-      "23": None, "24": None, "25": None, "26": "SW_RX", "27": "CAN_RS", "28": "GND", "29": "GND"}, 300, 72),
+      "23": None, "24": "MODEM_RX", "25": "MODEM_TX", "26": "SW_RX", "27": "CAN_RS", "28": "GND", "29": "GND"}, 300, 72),
     C("C9", "10u", "C19702", "+3V3", "GND", 215, 50, C6), C("C10", "100n", "C1525", "+3V3", "GND", 230, 50),
     R("R5", "10k", "C25744", "+3V3", "ESP_EN", 215, 95), C("C11", "1u", "C52923", "ESP_EN", "GND", 230, 95),
     ("SW1", "Switch:SW_Push", "RESET", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "C318884", {"1": "ESP_EN", "2": "GND"}, 250, 110),
     R("R6", "10k", "C25744", "+3V3", "BOOT_BTN", 360, 50), R("R7", "10k", "C25744", "+3V3", "IO8", 378, 50),
     ("SW2", "Switch:SW_Push", "BOOT", "Button_Switch_SMD:SW_Push_1P1T_XKB_TS-1187A", "C318884", {"1": "BOOT_BTN", "2": "GND"}, 370, 95),
+    # spare serial port, for a cellular modem board with its own supply (12 V is on J2)
+    ("J4", "Connector:Conn_01x04_Pin", "Modem", "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical", "",
+     {"1": "+3V3", "2": "GND", "3": "MODEM_TX", "4": "MODEM_RX"}, 385, 110),
     # USB
     ("J3", "Connector:USB_C_Receptacle_USB2.0_16P", "USB-C", "Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", "C165948",
      {"A1": "GND", "A4": "VBUS", "A5": "CC1", "A6": "USB_DP", "A7": "USB_DN", "A8": None, "A9": "VBUS", "A12": "GND",
       "B1": "GND", "B4": "VBUS", "B5": "CC2", "B6": "USB_DP", "B7": "USB_DN", "B8": None, "B9": "VBUS", "B12": "GND", "SH": "GND"}, 230, 160),
-    ("U5", "Power_Protection:USBLC6-2P6", "USBLC6-2SC6", "Package_TO_SOT_SMD:SOT-23-6", "C2687116",
-     {"1": "USB_DP", "6": "USB_DP", "3": "USB_DN", "4": "USB_DN", "2": "GND", "5": "VBUS"}, 300, 160),
+    ("U5", "Power_Protection:NUP2105L", "H5VUT2U", SOT23, "C20615824", {"1": "USB_DP", "2": "USB_DN", "3": "GND"}, 300, 160),
     R("R8", "5.1k", "C25905", "CC1", "GND", 335, 160), R("R9", "5.1k", "C25905", "CC2", "GND", 352, 160),
     ("D4", "Device:D_Schottky", "1N5819WS", "Diode_SMD:D_SOD-323", "C191023", {"1": "VIN", "2": "VBUS"}, 385, 160),
     # body bus: onsemi NCV7356 datasheet figure 11
@@ -79,7 +81,7 @@ PARTS = [
     R("R11", "5.1k", "C25905", "SW_CANH", "SW_LOAD_MID", 105, 200), R("R12", "1.5k", "C25867", "SW_LOAD_MID", "SW_LOAD", 105, 245),
     ("L2", "Device:L", "47u", "Inductor_SMD:L_Sunlord_SWPA3015S", "C83435", {"1": "SW_CANH", "2": "SW_BUS"}, 130, 200),
     R("R13", "1k", "C11702", "SW_CANH", "SW_BUS", 148, 200), C("C14", "100p", "C1546", "SW_BUS", "GND", 130, 245),
-    ("D5", "Power_Protection:NUP2105L", "SM24CANB", SOT23, "C151237", {"1": "SW_BUS", "2": "SW_BUS", "3": "GND"}, 170, 245),
+    ("D5", "Power_Protection:NUP2105L", "H24VNT2B", SOT23, "C20615827", {"1": "SW_BUS", "2": "SW_BUS", "3": "GND"}, 170, 245),
     # while the ESP32-C6 is held in reset, IO18-23 have a 45k pull-up: 5.1k keeps both bus chips asleep against it
     R("R27", "5.1k", "C25905", "SW_MODE0", "GND", 148, 245), R("R28", "5.1k", "C25905", "SW_MODE1", "GND", 170, 200),
     # engine bus: starts asleep (EN low) and cannot transmit until firmware pulls RS low
@@ -87,7 +89,7 @@ PARTS = [
      {"1": "CAN_TX", "2": "GND", "3": "+3V3", "4": "CAN_RX", "5": "CAN_EN", "6": "CAN_L", "7": "CAN_H", "8": "CAN_RS"}, 245, 235),
     R("R14", "5.1k", "C25905", "CAN_EN", "GND", 285, 220), R("R15", "10k", "C25744", "+3V3", "CAN_RS", 303, 220),
     C("C15", "100n", "C1525", "+3V3", "GND", 321, 220),
-    ("D6", "Power_Protection:NUP2105L", "SM24CANB", SOT23, "C151237", {"1": "CAN_H", "2": "CAN_L", "3": "GND"}, 295, 255),
+    ("D6", "Power_Protection:NUP2105L", "H24VNT2B", SOT23, "C20615827", {"1": "CAN_H", "2": "CAN_L", "3": "GND"}, 295, 255),
     R("R16", "120", "C22787", "CAN_H", "TERM", 345, 220, R6),
     ("JP1", "Jumper:SolderJumper_2_Open", "bench only", "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm", "",
      {"1": "TERM", "2": "CAN_L"}, 375, 235),
@@ -111,7 +113,7 @@ PARTS = [
     ("D11", "Device:LED", "red", "LED_SMD:LED_0603_1608Metric", "C2286", {"1": "GND", "2": "LED1_A"}, 355, 340),
     ("D12", "Device:LED", "yellow", "LED_SMD:LED_0603_1608Metric", "C89811", {"1": "GND", "2": "LED2_A"}, 388, 340),
 ]
-HAND_SOLDERED = {"J1", "J2"}
+HAND_SOLDERED = {"J1", "J2", "J4"}
 FLAGS = [("GND", 25, 65), ("BAT_12V", 75, 65), ("VIN", 195, 40), ("VBUS", 395, 180), ("+3V3", 190, 100)]
 
 

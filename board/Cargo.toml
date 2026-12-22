@@ -1,0 +1,29 @@
+[package]
+name = "saab-board"
+version = "0.1.0"
+edition = "2024"
+description = "Firmware for the ESP32-C6 board: listens to both car buses and streams them over Bluetooth"
+
+[workspace]
+
+[dependencies]
+saab-core = { path = "../core" }
+embassy-executor = "0.10"
+embassy-futures = "0.1"
+embassy-sync = "0.8"
+embassy-time = "0.5"
+esp-alloc = { version = "0.12", features = ["esp32c6"] }
+esp-backtrace = { version = "0.21", features = ["esp32c6", "panic-handler", "println"] }
+esp-bootloader-esp-idf = { version = "0.7", features = ["esp32c6"] }
+esp-hal = { version = "1.3", features = ["esp32c6", "unstable"] }
+esp-println = { version = "0.19", features = ["esp32c6"] }
+esp-radio = { version = "=1.0.0-rc.0", features = ["esp32c6", "ble", "unstable"] }
+esp-rtos = { version = "0.5", features = ["esp32c6", "embassy", "esp-radio"] }
+heapless = "0.9"
+static_cell = "2"
+trouble-host = { version = "0.8", features = ["default-packet-pool-mtu-255"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1

@@ -43,8 +43,37 @@ Four layers: parts and wiring on the outer two, solid ground on both inner ones.
 
 J1 and J2 are the same connector. Check the label before plugging in: J1 is on the right, seen with the antenna at the top.
 
+| J4 | Signal | Use |
+|---|---|---|
+| 1 | 3.3 V | For logic only. A cellular modem needs its own supply, from J2 pin 1 |
+| 2 | Ground | |
+| 3 | TX (IO25) | From the board to the modem |
+| 4 | RX (IO24) | From the modem to the board |
+
 The outputs do not crank the engine. A remote starter with a manual-gearbox mode does that, and it must have its own
 hood, brake and neutral safety inputs.
+
+## Cable and case
+
+Use a short male OBD-II pigtail with all 16 wires, **22 AWG or thicker**: J1 takes 16 to 22 AWG, stripped 9 mm. Check every wire
+against its pin with a multimeter, since colours vary, and insulate the ones not used.
+
+![Case](case.png)
+
+`hardware/enclosure/` holds a two-part printed case: `base.stl` and `lid.stl`, both without supports. Use PETG or ASA;
+PLA softens in a hot car. The board, base and lid share four M2 x 12 self-tapping screws from below. Tie each cable to its anchor inside
+before closing. The lid needs the terminals' wires bent flat. The START hole is a thin skin to push out if J2 is used.
+The two ears take a cable tie or velcro. Fit is checked against the board file; nothing has been printed yet.
+
+## Firmware
+
+`board/` listens to both buses and sends them to the laptop in the same format as the Pico, so `saab-link` works
+with either. It cannot transmit to the car: the CAN controllers are not connected to the transmit pins. It builds, but has
+not run on hardware. No Bluetooth updates yet, so it is flashed over USB-C:
+
+```bash
+cd board && cargo run --release   # needs espflash
+```
 
 ## Pins
 
@@ -61,9 +90,14 @@ SW_MODE0/MODE1: 0/0 sleep, 1/1 normal, 0/1 wake-up voltage, 1/0 high speed.
 ## Ordering (JLCPCB)
 
 Upload `hardware/fab/obd-gerbers.zip`, then `bom.csv` and `cpl.csv`. Four layers, 76 x 62 mm, assembly on the top side.
-J1 and J2 (C55238956) are soldered by hand. Before paying, check stock of U2 (C5366877), U3 (C235992) and the
+J1 and J2 (C55238956) and J4 (a plain 2.54 mm pin header) are soldered by hand. Before paying, check stock of U2 (C5366877), U3 (C235992) and the
 connectors, and check in the placement preview that every part sits on its pads and pin 1 matches the board. `fab.sh`
-already corrects for how JLCPCB turns and centres parts. Quoted 2026-12-21: $91.79 for 5 boards with 2 assembled, before shipping.
+already corrects for how JLCPCB turns and centres parts. 
+Eight part types carry JLCPCB's extended-part fee: the module, both bus chips, the regulator, two inductors, the fuse and
+USB-C. The standard library has no ESP32, single-wire CAN chip, USB-C socket or suitable inductors. It does have a 3.3 V CAN chip and
+40 V regulators, but the ones here survive faults on the car's wiring that those may not.
+
+Quoted 2026-12-21 at $91.79 for 5 boards with 2 assembled, before shipping, with ten extended types. The current files need a new quote.
 
 ## Regenerating
 
@@ -72,6 +106,8 @@ python3 hardware/tools/schematic.py
 kicad-cli sch export netlist --format kicadsexpr -o /tmp/obd.net hardware/obd.kicad_sch
 python3 hardware/tools/place.py /tmp/obd.net hardware/obd.kicad_pcb
 cc -O2 -shared -fPIC -o hardware/tools/astar.so hardware/tools/astar.c
-python3 hardware/tools/route.py hardware/obd.kicad_pcb 5
+python3 hardware/tools/route.py hardware/obd.kicad_pcb 7
 hardware/tools/fab.sh
+python3 hardware/tools/enclosure.py hardware/obd.kicad_pcb hardware/enclosure/pcb.scad
+for p in base lid; do openscad -D "part=\"$p\"" -o hardware/enclosure/$p.stl hardware/enclosure/case.scad; done
 ```

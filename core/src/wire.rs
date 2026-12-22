@@ -12,13 +12,22 @@ pub const STREAM_UUID: &str = "5aab0002-9440-4c1a-8b1e-2008930d1a60";
 const FRAMES: u8 = 1;
 const STATUS: u8 = 2;
 const EXTENDED: u32 = 1 << 31;
+const ENGINE: u32 = 1 << 30;
 const RECORD_HEADER: usize = 9;
 const MAX_FRAMES: usize = (MAX_PACKET - 2) / RECORD_HEADER;
 
+/// The car has two buses, and the same ID means different things on each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bus {
+    Body,
+    Engine,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Stamped {
-    /// Milliseconds since the Pico started.
+    /// Milliseconds since the device started.
     pub ms: u32,
+    pub bus: Bus,
     pub frame: Frame,
 }
 
@@ -62,7 +71,9 @@ impl Batch {
         if self.0.len() + RECORD_HEADER + s.frame.data.len() > MAX_PACKET {
             return false;
         }
-        let id = s.frame.id | if s.frame.extended { EXTENDED } else { 0 };
+        let id = s.frame.id
+            | if s.frame.extended { EXTENDED } else { 0 }
+            | if s.bus == Bus::Engine { ENGINE } else { 0 };
         let _ = self.0.extend_from_slice(&s.ms.to_le_bytes());
         let _ = self.0.extend_from_slice(&id.to_le_bytes());
         let _ = self.0.push(s.frame.data.len() as u8);
@@ -98,8 +109,9 @@ impl Packet {
                     let id = word(&mut rest)?;
                     let len = *rest.split_off_first()? as usize;
                     let data = Vec::from_slice(rest.split_off(..len)?).ok()?;
-                    let frame = Frame { id: id & !EXTENDED, extended: id & EXTENDED != 0, data };
-                    frames.push(Stamped { ms, frame }).ok()?;
+                    let bus = if id & ENGINE != 0 { Bus::Engine } else { Bus::Body };
+                    let frame = Frame { id: id & !(EXTENDED | ENGINE), extended: id & EXTENDED != 0, data };
+                    frames.push(Stamped { ms, bus, frame }).ok()?;
                 }
                 Some(Self::Frames { seq, frames })
             }

@@ -2,12 +2,12 @@ use saab_core::can::Frame;
 use saab_core::wire::*;
 
 fn stamped(ms: u32, id: u32, data: &[u8]) -> Stamped {
-    Stamped { ms, frame: Frame::new(id, false, data) }
+    Stamped { ms, bus: Bus::Body, frame: Frame::new(id, false, data) }
 }
 
 #[test]
 fn frames_round_trip() {
-    let ext = Stamped { ms: u32::MAX, frame: Frame::new(0x1ABC_DE42, true, &[9; 8]) };
+    let ext = Stamped { ms: u32::MAX, bus: Bus::Engine, frame: Frame::new(0x1ABC_DE42, true, &[9; 8]) };
     let frames = [stamped(5, 0x320, &[1, 0, 0, 0, 0, 0]), stamped(6, 0x100, &[]), ext];
     let mut b = Batch::new(42);
     frames.iter().for_each(|f| assert!(b.push(f)));

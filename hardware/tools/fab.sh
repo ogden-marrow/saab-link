@@ -23,7 +23,7 @@ sed -i 's/"[^",:]*:\([^",]*\)"/"\1"/' "$OUT/bom.csv"   # drop the library prefix
 python3 - "$PCB" "$OUT/cpl.csv" 2>/dev/null <<'PY'
 import csv, sys
 import pcbnew
-TURN = {"SOIC-8": 270, "TI_SO-PowerPAD-8": 270, "SOT-23-6": 270, "SOT-23": 180}  # first match wins
+TURN = {"SOIC-8": 270, "TI_SO-PowerPAD-8": 270, "SOT-23": 180}  # first match wins
 board = pcbnew.LoadBoard(sys.argv[1])
 origin = board.GetDesignSettings().GetAuxOrigin()
 with open(sys.argv[2], "w", newline="") as f:

@@ -11,7 +11,7 @@ use embassy_rp::peripherals::{ADC, CORE1};
 use embassy_time::{Instant, Timer};
 use heapless::spsc::{Consumer, Producer, Queue};
 use saab_core::can::{Receiver, adc_to_bus_mv};
-use saab_core::wire::{Stamped, Status};
+use saab_core::wire::{Bus, Stamped, Status};
 use static_cell::StaticCell;
 
 /// 48 MHz / 144 is 333 333 samples a second, exactly ten per bus bit.
@@ -116,7 +116,7 @@ fn run(mut tx: Producer<'static, Stamped>) -> ! {
             Some(Err(_)) => add_one(&ERRORS),
             Some(Ok(frame)) => {
                 add_one(&GOOD);
-                let stamped = Stamped { ms: Instant::now().as_millis() as u32, frame };
+                let stamped = Stamped { ms: Instant::now().as_millis() as u32, bus: Bus::Body, frame };
                 if tx.enqueue(stamped).is_err() {
                     add_one(&DROPPED);
                 }

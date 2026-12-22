@@ -34,3 +34,21 @@ jobs:
           path: |
             firmware/target/thumbv6m-none-eabi/release/saab-app
             firmware/target/thumbv6m-none-eabi/release/saab-boot
+  board:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: board
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt --target riscv32imac-unknown-none-elf
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: board
+      - run: cargo fmt --check
+      - run: cargo clippy --release -- -D warnings
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: board
+          path: board/target/riscv32imac-unknown-none-elf/release/saab-board

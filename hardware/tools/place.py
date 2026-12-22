@@ -41,6 +41,7 @@ PLACE = {
     "SW1": (-17.0, 20.0, 0), "SW2": (-17.0, 13.0, 0),
     "R23": (0.6, -4.5, 90), "R24": (2.6, -4.5, 90), "C16": (4.4, -4.5, 90),
     "R6": (14.0, 5.0, 90), "R7": (-9.4, 9.0, 90),
+    "J4": (35.4, 22.8, 0),
     # USB at the left edge
     "J3": (-34.35, 13.0, -90), "U5": (-24.8, 13.0, 0), "R8": (-27.0, 17.6, 0), "R9": (-27.0, 8.4, 0), "D4": (-23.0, 6.6, 0),
     # body bus (top right) and engine bus (below it)
@@ -198,6 +199,9 @@ def main(netlist, path):
     for s, x, y in (("RESET", -17.0, 23.8), ("BOOT", -17.0, 9.2), ("USB", -34.0, 20.0), ("BODY BUS", 21.0, 18.0), ("ENGINE BUS", 21.0, 4.8),
                     ("STATUS", -3.0, -22.0), ("BUS", 3.0, -22.0), ("120R", 30.0, -9.5)):
         text(s, x, y, 1.0)
+
+    for i, name in enumerate(("3V3", "GND", "TX", "RX")):
+        text(name, 32.2, 22.8 - 2.54 * i, 0.8)
 
     def edge(shape):
         shape.SetLayer(pcbnew.Edge_Cuts)

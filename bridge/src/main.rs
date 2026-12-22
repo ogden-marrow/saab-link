@@ -63,7 +63,7 @@ async fn main() -> Result<()> {
                     Packet::Status(s) => println!("{s:?}"),
                     Packet::Frames { frames, .. } => {
                         for s in frames {
-                            println!("{:>9} {:03X} {}", s.ms, s.frame.id, car::hex(&s.frame.data));
+                            println!("{:>9} {:?} {:03X} {}", s.ms, s.bus, s.frame.id, car::hex(&s.frame.data));
                         }
                     }
                 }

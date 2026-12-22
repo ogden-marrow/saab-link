@@ -1,9 +1,9 @@
 use saab_core::can::Frame;
-use saab_core::wire::{Stamped, Status};
+use saab_core::wire::{Bus, Stamped, Status};
 use saab_link::car::*;
 
 fn f(ms: u32, id: u32, data: &[u8]) -> Stamped {
-    Stamped { ms, frame: Frame::new(id, false, data) }
+    Stamped { ms, bus: Bus::Body, frame: Frame::new(id, false, data) }
 }
 
 fn value(id: u32, data: &[u8], name: &str) -> String {

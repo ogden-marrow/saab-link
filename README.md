@@ -9,6 +9,8 @@ It only listens. See [docs/SETUP.md](docs/SETUP.md) for wiring and [docs/TESTPLA
 |---|---|
 | `core/` | Bus decoder and Bluetooth packet format, shared by both sides |
 | `firmware/` | Pico bootloader and application |
+| `board/` | Firmware for the two-way board |
+| `hardware/` | The two-way board and its printed case |
 | `bridge/` | Laptop side: MCP server, firmware updater, stress tests |
 
 Install the laptop side, then open this folder in Claude Code and approve the `saab` server:
