@@ -10,6 +10,7 @@ Three layers. Each one must pass before the next is worth running.
 | Packet format | Round trips, full packets, garbage rejected |
 | Update protocol | In-order delivery, lost chunks, resume, wrong size, bad signature |
 | Car model | Door, lock, fault, ignition and battery decoding; change detection |
+| Requests | Only read requests exist; refused when moving, when speed is unknown, or too often; answers decoded |
 | Firmware | Compiles for the Pico, clippy clean |
 
 ## 2. On the Pico, no car (`saab-link stress`)
@@ -21,6 +22,7 @@ The CAN transceiver is not covered.
 |---|---|
 | Sustained full-rate bus traffic over Bluetooth | No corrupt, dropped or missing frames |
 | Engine bus full at the same time | At least 3000 frames a second, none corrupt |
+| Requests to the engine computer | Every one heard intact on the self-test pin; refused when moving, when not heard, and outside a test while locked |
 | Repeated connect and disconnect | Every reconnect succeeds |
 | Update over Bluetooth | New build runs and is confirmed |
 | Update with a bad signature | Rejected, old build still running |

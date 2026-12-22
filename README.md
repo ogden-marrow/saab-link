@@ -3,7 +3,7 @@
 A Raspberry Pi Pico WH in a 2008 Saab 9-3's OBD-II port, listening to the car's body bus and passing it over
 Bluetooth to an MCP server on a laptop, so Claude can help work out what the car is doing.
 
-It only listens. See [docs/SETUP.md](docs/SETUP.md) for wiring and [docs/TESTPLAN.md](docs/TESTPLAN.md) for what is tested.
+It listens, and has a locked, read-only way to [question the engine computer](docs/ENGINE_BUS.md#asking). See [docs/SETUP.md](docs/SETUP.md) for wiring and [docs/TESTPLAN.md](docs/TESTPLAN.md) for what is tested.
 
 | Folder | What it is |
 |---|---|

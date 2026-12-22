@@ -19,8 +19,9 @@ use embassy_rp::peripherals::{DMA_CH0, DMA_CH1, DMA_CH2, DMA_CH3, PIO0, PIO1};
 use embassy_rp::watchdog::Watchdog;
 use embassy_rp::{bind_interrupts, dma, pio};
 use embassy_time::{Duration, Instant, Timer, with_deadline};
+use engine::Sender;
 use heapless::Vec;
-use saab_core::update::{Command, Info};
+use saab_core::update::{Command, Info, SelfTest};
 use saab_core::wire::{Batch, MAX_PACKET, NAME};
 use sampler::Frames;
 use static_cell::StaticCell;
@@ -112,6 +113,7 @@ async fn main(spawner: Spawner) {
     spawner.spawn(supervisor(watchdog).unwrap());
 
     let mut buses = pio::Pio::new(p.PIO1, Irqs);
+    let sender = engine::Sender::new(&mut buses.common, buses.sm3, p.PIN_21);
     let bits = engine::start(&mut buses.common, &mut buses.sm2, p.PIN_22, p.DMA_CH4);
     let frames = sampler::start(p.CORE1, p.ADC, bits);
     let (pins, dma) = ((p.PIN_26, p.PIN_20), (p.DMA_CH2, p.DMA_CH3));
@@ -143,10 +145,10 @@ async fn main(spawner: Spawner) {
     control.init(aligned_bytes!("../cyw43/43439A0_clm.bin"), cyw43::Config::default()).await;
     spawner.spawn(led(control).unwrap());
 
-    serve(ExternalController::<_, 10>::new(bluetooth), updates, frames).await;
+    serve(ExternalController::<_, 10>::new(bluetooth), updates, frames, sender).await;
 }
 
-async fn serve<C: Controller>(controller: C, mut updates: Updates, mut frames: Frames) {
+async fn serve<C: Controller>(controller: C, mut updates: Updates, mut frames: Frames, mut sender: Sender) {
     let mut address: [u8; 6] = updates.chip_id()[2..].try_into().unwrap();
     address[5] |= 0xC0; // marks a static random address
     let mut resources: HostResources<DefaultPacketPool, 1, 2> = HostResources::new();
@@ -171,9 +173,9 @@ async fn serve<C: Controller>(controller: C, mut updates: Updates, mut frames: F
             let Either::First(conn) = select(advertise(&mut peripheral, &server), discard).await;
             let Ok(conn) = conn else { continue };
             CONNECTED.store(true, Relaxed);
-            select(requests(&server, &conn, &mut updates), stream(&server, &conn, &mut frames)).await;
+            select(requests(&server, &conn, &mut updates, &mut sender), stream(&server, &conn, &mut frames)).await;
             CONNECTED.store(false, Relaxed);
-            selftest::ENABLED.store(false, Relaxed);
+            selftest::set(SelfTest::Off);
         }
     };
     join(host, sessions).await;
@@ -239,7 +241,12 @@ async fn stream(server: &Server<'_>, conn: &GattConnection<'_, '_, DefaultPacket
 }
 
 /// Answers the laptop until it disconnects.
-async fn requests(server: &Server<'_>, conn: &GattConnection<'_, '_, DefaultPacketPool>, updates: &mut Updates) {
+async fn requests(
+    server: &Server<'_>,
+    conn: &GattConnection<'_, '_, DefaultPacketPool>,
+    updates: &mut Updates,
+    sender: &mut Sender,
+) {
     loop {
         let event = match conn.next().await {
             GattConnectionEvent::Disconnected { .. } => return,
@@ -263,6 +270,7 @@ async fn requests(server: &Server<'_>, conn: &GattConnection<'_, '_, DefaultPack
                 event.accept_unprocessed()
             }
             GattEvent::Write(event) if event.handle() == server.link.command.handle => {
+                let mut refusal = AttErrorCode::VALUE_NOT_ALLOWED;
                 let ok = match event.with_data(|_, data| Command::parse(data)) {
                     Some(Command::Begin { len, tag }) => updates.begin(len, tag),
                     Some(Command::Commit { signature }) => {
@@ -275,17 +283,26 @@ async fn requests(server: &Server<'_>, conn: &GattConnection<'_, '_, DefaultPack
                         ON_TRIAL.store(updates.trial, Relaxed);
                         ok
                     }
-                    Some(Command::SelfTest(on)) => {
-                        selftest::ENABLED.store(on, Relaxed);
+                    Some(Command::SelfTest(mode)) => {
+                        selftest::set(mode);
+                        // Requests wait here, so none can rely on a speed the test made up.
+                        Timer::after_millis(100).await;
                         true
                     }
+                    Some(Command::Ask(request)) => match sender.ask(request).await {
+                        Ok(()) => true,
+                        Err(reason) => {
+                            refusal = AttErrorCode::new(reason as u8);
+                            false
+                        }
+                    },
                     Some(Command::UsbBoot) if cfg!(feature = "dev") => {
                         after = Some(usb_boot);
                         true
                     }
                     _ => false,
                 };
-                if ok { event.accept_unprocessed() } else { event.reject(AttErrorCode::VALUE_NOT_ALLOWED) }
+                if ok { event.accept_unprocessed() } else { event.reject(refusal) }
             }
             other => other.accept(),
         };

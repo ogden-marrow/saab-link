@@ -3,7 +3,7 @@
 //! In the car this is harmless: GP26 reaches the body bus only through the 100k resistor, and the
 //! engine test uses a spare pin.
 
-use core::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use core::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use embassy_futures::join::join;
 use embassy_rp::Peri;
 use embassy_rp::dma;
@@ -16,16 +16,25 @@ use embassy_rp::pio::{Common, Config, Direction, ShiftConfig, ShiftDirection, St
 use embassy_time::Timer;
 use heapless::Vec;
 use saab_core::can::{Frame, encode};
+use saab_core::update::SelfTest;
 
-pub static ENABLED: AtomicBool = AtomicBool::new(false);
+static MODE: AtomicU8 = AtomicU8::new(SelfTest::Off as u8);
 pub const ID: u32 = 0x7F0;
 
 /// Spare pin the engine bus test drives. Leave it unconnected.
-const ENGINE_PIN: u8 = 20;
+pub const ENGINE_PIN: u8 = 20;
+
+pub fn mode() -> SelfTest {
+    SelfTest::from_u8(MODE.load(Relaxed)).unwrap_or(SelfTest::Off)
+}
+
+pub fn set(mode: SelfTest) {
+    MODE.store(mode as u8, Relaxed);
+}
 
 type Generator<const SM: usize> = StateMachine<'static, PIO1, SM>;
 
-/// Sends frames holding a counter and its complement, back to back on both buses, while `ENABLED`.
+/// Sends frames holding a counter and its complement, back to back on both buses, or plays a car that is parked or moving.
 #[embassy_executor::task]
 pub async fn task(
     mut common: Common<'static, PIO1>,
@@ -56,31 +65,51 @@ pub async fn task(
     connect(false);
 
     loop {
-        if !ENABLED.load(Relaxed) {
+        let playing = mode();
+        if playing == SelfTest::Off {
             Timer::after_millis(50).await;
             continue;
         }
         connect(true);
         crate::engine::listen_to(Some(ENGINE_PIN));
         // On the engine transceiver's output, dominant is low.
-        join(generate(&mut body, &mut body_dma, 0), generate(&mut engine, &mut engine_dma, !0)).await;
+        let speed = |low| Frame::new(0x108, false, &[3, 0, 0, 0, 0, low, 0]);
+        match playing {
+            SelfTest::Traffic => {
+                let body = generate(&mut body, &mut body_dma, 0, playing, counting);
+                join(body, generate(&mut engine, &mut engine_dma, !0, playing, counting)).await;
+            }
+            SelfTest::Moving => generate(&mut body, &mut body_dma, 0, playing, |_| speed(1)).await,
+            _ => generate(&mut body, &mut body_dma, 0, playing, |_| speed(0)).await,
+        }
         Timer::after_millis(20).await; // let the last frames leave the FIFOs
+        crate::sampler::forget_still(); // it was only pretending
         crate::engine::listen_to(None);
         connect(false);
     }
 }
 
-async fn generate<const SM: usize>(sm: &mut Generator<SM>, dma: &mut dma::Channel<'static, Async>, invert: u32) {
+async fn generate<const SM: usize>(
+    sm: &mut Generator<SM>,
+    dma: &mut dma::Channel<'static, Async>,
+    invert: u32,
+    playing: SelfTest,
+    frame: impl Fn(u32) -> Frame,
+) {
     let mut counter = 0u32;
-    while ENABLED.load(Relaxed) {
-        let mut data = [0; 8];
-        data[..4].copy_from_slice(&counter.to_be_bytes());
-        data[4..].copy_from_slice(&(!counter).to_be_bytes());
-        let mut words = words(&Frame::new(ID, false, &data));
+    while mode() == playing {
+        let mut words = words(&frame(counter));
         words.iter_mut().for_each(|w| *w ^= invert);
         sm.tx().dma_push(dma, &words, false).await;
         counter = counter.wrapping_add(1);
     }
+}
+
+fn counting(counter: u32) -> Frame {
+    let mut data = [0; 8];
+    data[..4].copy_from_slice(&counter.to_be_bytes());
+    data[4..].copy_from_slice(&(!counter).to_be_bytes());
+    Frame::new(ID, false, &data)
 }
 
 /// A frame and its gap as pin levels, high for dominant, padded to whole words with idle bus.

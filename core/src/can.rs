@@ -197,6 +197,9 @@ impl Thinner {
 
     #[inline(always)]
     pub fn pass(&mut self, id: u32, ms: u32) -> bool {
+        if id >> 4 == 0x7E {
+            return true; // replies to our requests: a long one is several frames in a row
+        }
         let due = &mut self.0[(id & 0x7FF) as usize];
         let pass = ms >= *due;
         if pass {
@@ -210,6 +213,20 @@ impl Thinner {
 const fn crc15(crc: u16, bit: bool) -> u16 {
     let shifted = crc << 1 & 0x7FFF;
     if (crc >> 14 & 1 == 1) != bit { shifted ^ 0x4599 } else { shifted }
+}
+
+/// A frame to transmit, first bit highest and `true` recessive, ending with the CRC delimiter: what
+/// follows belongs to the other modules. Recessive padding comes first.
+pub fn transmit_words(frame: &Frame) -> Vec<u32, 5> {
+    let bits = encode(frame);
+    let bits = &bits[..bits.len() - 9];
+    let pad = bits.len().next_multiple_of(32) - bits.len();
+    let mut words = Vec::new();
+    for i in 0..(pad + bits.len()) / 32 {
+        let bit = |n: usize| n < pad || bits[n - pad];
+        let _ = words.push((0..32).fold(0, |w, n| w << 1 | bit(i * 32 + n) as u32));
+    }
+    words
 }
 
 /// The bits an acknowledged frame puts on the bus, for tests and the bench self-test.

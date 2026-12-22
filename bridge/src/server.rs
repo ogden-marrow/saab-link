@@ -3,11 +3,13 @@
 use crate::car::{Car, diagnose, hex};
 use crate::image::{Image, signing_key};
 use crate::link::{Build, Link, adapter};
+use crate::obd;
 use anyhow::{Context, Result};
 use futures::StreamExt;
 use rmcp::handler::server::{router::tool::ToolRouter, wrapper::Parameters};
 use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{ServerHandler, ServiceExt, schemars, tool, tool_handler, tool_router};
+use saab_core::request::Request;
 use saab_core::wire::{Bus, Packet, Status};
 use serde::Deserialize;
 use std::fmt::Write as _;
@@ -19,7 +21,8 @@ use tokio::sync::{mpsc, oneshot};
 
 const INSTRUCTIONS: &str = "\
 Listens to the body bus and, once wired, the engine bus of the owner's 2008 Saab 9-3 through a Raspberry Pi Pico in the OBD-II port. \
-It can only listen: it cannot send commands to the car, or read stored trouble codes. \
+The only thing it can send is a read-only question to the engine computer (ask_engine), while parked. It cannot \
+command anything in the car. \
 Start with link_status. To learn what a control does, ask the person to operate it, then call what_changed. \
 Named values come from documentation of 2003-2006 cars, so treat a meaning as unconfirmed until the car \
 has been seen to match it. The owner can watch live at http://localhost:9440. The known fault: 'Theft protection failure', a driver door that sometimes does \
@@ -37,12 +40,17 @@ pub struct State {
     problem: String,
 }
 
-type Update = (Image, oneshot::Sender<Result<String>>);
+enum Task {
+    Install(Image),
+    Ask(Request),
+}
+
+type Job = (Task, oneshot::Sender<Result<String>>);
 
 #[derive(Clone)]
 struct Server {
     state: Arc<Mutex<State>>,
-    updates: mpsc::Sender<Update>,
+    jobs: mpsc::Sender<Job>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -58,8 +66,21 @@ struct Firmware {
     elf: String,
 }
 
+#[derive(Deserialize, schemars::JsonSchema)]
+struct Question {
+    /// "codes", "pending codes", or a live value such as "ignition timing" or "lambda". Anything else lists them all.
+    what: String,
+}
+
 #[tool_router(router = tool_router)]
 impl Server {
+    /// Hand a task to the connection and wait for its result.
+    async fn run(&self, task: Task) -> Result<String> {
+        let (done, result) = oneshot::channel();
+        self.jobs.send((task, done)).await?;
+        result.await?
+    }
+
     #[tool(
         description = "Whether the Pico is connected over Bluetooth and hearing the car, with a plain diagnosis of wiring problems."
     )]
@@ -150,11 +171,20 @@ impl Server {
     async fn update_firmware(&self, Parameters(Firmware { elf }): Parameters<Firmware>) -> String {
         let install = async {
             let image = Image::from_elf(&std::fs::read(&elf).with_context(|| elf.clone())?)?;
-            let (done, result) = oneshot::channel();
-            self.updates.send((image, done)).await?;
-            result.await?
+            self.run(Task::Install(image)).await
         };
         install.await.unwrap_or_else(|e: anyhow::Error| format!("Update failed: {e:#}"))
+    }
+
+    #[tool(
+        description = "Ask the engine computer for a live value or its trouble codes. Sends one standard read-only OBD2 request on the engine bus. The Pico refuses unless the car stands still."
+    )]
+    async fn ask_engine(&self, Parameters(Question { what }): Parameters<Question>) -> String {
+        if self.state.lock().unwrap().build.is_none() {
+            return "Not connected to the Pico. Check link_status.".into();
+        }
+        let ask = async { self.run(Task::Ask(obd::parse(&what)?)).await };
+        ask.await.unwrap_or_else(|e| format!("{e:#}"))
     }
 }
 
@@ -169,7 +199,7 @@ impl ServerHandler for Server {
 
 pub async fn run() -> Result<()> {
     let state = Arc::new(Mutex::new(State::default()));
-    let (updates, mut pending) = mpsc::channel(1);
+    let (jobs, mut pending) = mpsc::channel(1);
     let shared = state.clone();
     tokio::spawn(async move {
         loop {
@@ -183,51 +213,69 @@ pub async fn run() -> Result<()> {
         }
     });
     tokio::spawn(crate::dashboard::serve(state.clone()));
-    let server = Server { state, updates, tool_router: Server::tool_router() };
+    let server = Server { state, jobs, tool_router: Server::tool_router() };
     server.serve(rmcp::transport::stdio()).await?.waiting().await?;
     Ok(())
 }
 
+/// Files what arrives over one connection.
+struct Recorder<'a> {
+    state: &'a Mutex<State>,
+    log: std::io::BufWriter<std::fs::File>,
+    next_seq: Option<u8>,
+}
+
+impl Recorder<'_> {
+    fn take(&mut self, packet: Packet) -> Result<()> {
+        let mut s = self.state.lock().unwrap();
+        match packet {
+            Packet::Status(status) => {
+                s.previous = s.status.replace(status);
+                self.log.flush()?;
+            }
+            Packet::Frames { seq, frames } => {
+                s.lost_packets += self.next_seq.map_or(0, |n| seq.wrapping_sub(n) as u32);
+                self.next_seq = Some(seq.wrapping_add(1));
+                let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64();
+                for f in frames {
+                    let data = hex(&f.frame.data).replace(' ', "");
+                    let bus = if f.bus == Bus::Body { "ibus" } else { "engine" };
+                    writeln!(self.log, "({now:.3}) {bus} {:03X}#{data}", f.frame.id)?;
+                    if f.bus == Bus::Body { s.car.observe(f) } else { s.engine.observe(f) }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// One connection to the Pico, from connecting until it fails or an update replaces it.
-async fn session(state: &Mutex<State>, updates: &mut mpsc::Receiver<Update>) -> Result<()> {
+async fn session(state: &Mutex<State>, jobs: &mut mpsc::Receiver<Job>) -> Result<()> {
     let adapter = adapter().await?;
     let link = Link::connect(&adapter, Duration::from_secs(30)).await?;
     let mut packets = Box::pin(link.packets().await?);
     let build = link.build().await?;
     state.lock().unwrap().build = Some(build);
-    let mut log = open_log()?;
-    let mut next_seq: Option<u8> = None;
+    let mut recorder = Recorder { state, log: open_log()?, next_seq: None };
     loop {
         tokio::select! {
-            Some((image, done)) = updates.recv() => {
-                let result = async {
-                    let (_, build) = link.update(&adapter, &image.bytes, &signing_key()?, |_| {}).await?;
-                    anyhow::Ok(format!("Now running {}.", build.version))
-                }.await;
-                done.send(result).ok();
-                return Ok(());
-            }
+            Some((task, done)) = jobs.recv() => match task {
+                Task::Install(image) => {
+                    let result = async {
+                        let (_, build) = link.update(&adapter, &image.bytes, &signing_key()?, |_| {}).await?;
+                        anyhow::Ok(format!("Now running {}.", build.version))
+                    }.await;
+                    done.send(result).ok();
+                    return Ok(());
+                }
+                Task::Ask(request) => {
+                    let answer = link.question(&mut packets, request, |p| recorder.take(p)).await;
+                    done.send(answer.and_then(|a| obd::explain(request, &a))).ok();
+                }
+            },
             // The Pico reports every second, so silence means the connection is gone.
             packet = tokio::time::timeout(Duration::from_secs(8), packets.next()) => {
-                let packet = packet.context("the Pico went quiet")?.context("the Pico disconnected")?;
-                let mut s = state.lock().unwrap();
-                match packet {
-                    Packet::Status(status) => {
-                        s.previous = s.status.replace(status);
-                        log.flush()?;
-                    }
-                    Packet::Frames { seq, frames } => {
-                        s.lost_packets += next_seq.map_or(0, |n| seq.wrapping_sub(n) as u32);
-                        next_seq = Some(seq.wrapping_add(1));
-                        let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64();
-                        for f in frames {
-                            let data = hex(&f.frame.data).replace(' ', "");
-                            let bus = if f.bus == Bus::Body { "ibus" } else { "engine" };
-                            writeln!(log, "({now:.3}) {bus} {:03X}#{data}", f.frame.id)?;
-                            if f.bus == Bus::Body { s.car.observe(f) } else { s.engine.observe(f) }
-                        }
-                    }
-                }
+                recorder.take(packet.context("the Pico went quiet")?.context("the Pico disconnected")?)?;
             }
         }
     }

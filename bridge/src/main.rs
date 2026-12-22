@@ -4,12 +4,13 @@ use saab_core::update::Command;
 use saab_core::wire::Packet;
 use saab_link::image::{Image, signing_key, uf2};
 use saab_link::link::{Link, adapter};
-use saab_link::{car, report, server, stress};
+use saab_link::{car, obd, report, server, stress};
 use std::time::Duration;
 
 const USAGE: &str = "\
 saab-link                      run the MCP server on stdin and stdout
 saab-link watch                print what the Pico hears
+saab-link ask QUESTION         ask the engine computer, for example \"engine speed\" or codes
 saab-link report OUT.html      turn recordings, read from stdin, into a page
 saab-link update APP.elf       install firmware over Bluetooth
 saab-link stress A.elf B.elf   test the Pico without a car (B must be a different build from A)
@@ -72,12 +73,20 @@ async fn main() -> Result<()> {
             }
             bail!("the Pico disconnected")
         }
+        ["ask", what] => {
+            let request = obd::parse(what)?;
+            let (_, link) = connect().await?;
+            let mut packets = Box::pin(link.packets().await?);
+            println!("{}", obd::explain(request, &link.question(&mut packets, request, |_| Ok(())).await?)?);
+            Ok(())
+        }
         ["usb-boot"] => connect().await?.1.command(Command::UsbBoot).await,
         ["stress", a, b] => {
             let (a, b) = (load(a)?, load(b)?);
             let (adapter, link) = connect().await?;
             println!("running   {}", link.build().await?.version);
             println!("traffic   {}", stress::traffic(&link, 30).await?);
+            println!("sending   {}", stress::sending(&link).await?);
             let (link, report) = stress::reconnects(&adapter, link, 10).await?;
             println!("reconnect {report}");
             println!("forgery   {}", stress::forged_update(&link).await?);

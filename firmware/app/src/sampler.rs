@@ -12,6 +12,7 @@ use embassy_rp::peripherals::{ADC, CORE1};
 use embassy_time::{Instant, Timer};
 use heapless::spsc::{Consumer, Producer, Queue};
 use saab_core::can::{BitDecoder, Receiver, Thinner, adc_to_bus_mv};
+use saab_core::request::standing_still;
 use saab_core::wire::{Bus, Stamped, Status};
 use static_cell::{ConstStaticCell, StaticCell};
 
@@ -22,6 +23,8 @@ static GOOD: AtomicU32 = AtomicU32::new(0);
 static ERRORS: AtomicU32 = AtomicU32::new(0);
 static ENGINE_GOOD: AtomicU32 = AtomicU32::new(0);
 static ENGINE_ERRORS: AtomicU32 = AtomicU32::new(0);
+/// When the car last said it stands still, 0 if it has since moved. Core 0 clears it after a self-test.
+static STILL_AT: AtomicU32 = AtomicU32::new(0);
 static DROPPED: AtomicU32 = AtomicU32::new(0);
 static OVERRUNS: AtomicU32 = AtomicU32::new(0);
 static LOWEST: AtomicU32 = AtomicU32::new(0);
@@ -103,6 +106,15 @@ impl Clock {
     }
 }
 
+/// In milliseconds since the start.
+pub fn still_at() -> Option<u32> {
+    Some(STILL_AT.load(Relaxed)).filter(|&ms| ms != 0)
+}
+
+pub fn forget_still() {
+    STILL_AT.store(0, Relaxed);
+}
+
 #[inline(always)]
 pub fn fell_behind() {
     add_one(&OVERRUNS);
@@ -165,6 +177,9 @@ fn run(mut tx: Producer<'static, Stamped>, mut engine: Bits, thinner: &'static m
             Some(Err(_)) => add_one(&ERRORS),
             Some(Ok(frame)) => {
                 add_one(&GOOD);
+                if let Some(still) = standing_still(&frame) {
+                    STILL_AT.store(if still { clock.ms } else { 0 }, Relaxed);
+                }
                 let stamped = Stamped { ms: clock.ms, bus: Bus::Body, frame };
                 if tx.enqueue(stamped).is_err() {
                     add_one(&DROPPED);

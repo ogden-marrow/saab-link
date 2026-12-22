@@ -1,15 +1,17 @@
 //! The Bluetooth connection to the Pico.
 
+use crate::obd::{Answer, REPLY_ID, Step};
 use anyhow::{Context, Result, bail, ensure};
 use btleplug::api::{Central, Characteristic, Manager as _, Peripheral as _, ScanFilter, WriteType};
 use btleplug::platform::{Adapter, Manager, Peripheral};
 use ed25519_dalek::SigningKey;
 use futures::{Stream, StreamExt};
+use saab_core::request::{Guard, Refusal, Request};
 use saab_core::update::{CHUNK_UUID, COMMAND_UUID, Command, INFO_UUID, Info, chunk_at};
-use saab_core::wire::{Packet, SERVICE_UUID, STREAM_UUID};
+use saab_core::wire::{Bus, Packet, SERVICE_UUID, STREAM_UUID, Stamped};
 use sha2::{Digest, Sha512};
 use std::time::Duration;
-use tokio::time::{Instant, sleep, timeout};
+use tokio::time::{Instant, sleep, timeout, timeout_at};
 use uuid::Uuid;
 
 /// Chunks sent between checks of how much has arrived.
@@ -33,6 +35,13 @@ pub struct Build {
 
 pub async fn adapter() -> Result<Adapter> {
     Manager::new().await?.adapters().await?.into_iter().next().context("this computer has no Bluetooth adapter")
+}
+
+/// BlueZ passes on the Pico's error code only as text.
+fn refusal(e: &anyhow::Error) -> Option<Refusal> {
+    let text = format!("{e:#}");
+    let (_, code) = text.split_once("ATT error: 0x")?;
+    Refusal::from_code(u8::from_str_radix(code.get(..2)?, 16).ok()?)
 }
 
 impl Link {
@@ -109,6 +118,46 @@ impl Link {
         let write = self.pico.write(&self.command, &bytes, WriteType::WithResponse);
         timeout(Duration::from_secs(10), write).await.context("the Pico stopped answering")??;
         Ok(())
+    }
+
+    /// Put one request on the engine bus. The Pico decides whether that is allowed.
+    pub async fn ask(&self, request: Request) -> Result<()> {
+        self.command(Command::Ask(request)).await.map_err(|e| match refusal(&e) {
+            Some(r) => anyhow::anyhow!("not sent: {}", r.reason()),
+            None => e,
+        })
+    }
+
+    /// Send a request and wait for the whole answer. Every packet that arrives meanwhile goes to `seen`.
+    pub async fn question(
+        &self,
+        packets: &mut (impl Stream<Item = Packet> + Unpin),
+        request: Request,
+        mut seen: impl FnMut(Packet) -> Result<()>,
+    ) -> Result<Vec<u8>> {
+        self.ask(request).await?;
+        let mut answer = Answer::default();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            let packet = timeout_at(deadline, packets.next()).await.context("the engine computer did not answer")?;
+            let packet = packet.context("the Pico disconnected")?;
+            let mut replies = vec![];
+            if let Packet::Frames { frames, .. } = &packet {
+                let reply = |f: &&Stamped| f.bus == Bus::Engine && f.frame.id == REPLY_ID;
+                replies.extend(frames.iter().filter(reply).map(|f| f.frame.data.clone()));
+            }
+            seen(packet)?;
+            for reply in replies {
+                match answer.push(&reply)? {
+                    Step::Wait => {}
+                    Step::Continue => {
+                        sleep(Duration::from_millis(Guard::APART_MS as u64)).await;
+                        self.ask(Request::Continue).await?;
+                    }
+                    Step::Done(bytes) => return Ok(bytes),
+                }
+            }
+        }
     }
 
     pub async fn packets(&self) -> Result<impl Stream<Item = Packet> + Send + use<>> {

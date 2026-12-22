@@ -5,7 +5,8 @@ use crate::link::Link;
 use anyhow::{Result, ensure};
 use btleplug::platform::Adapter;
 use futures::StreamExt;
-use saab_core::update::Command;
+use saab_core::request::{Guard, Refusal, Request, SPEED_CONFIRMED};
+use saab_core::update::{Command, SelfTest};
 use saab_core::wire::{Bus, Packet, Status};
 use std::time::Duration;
 use tokio::time::{Instant, sleep, timeout_at};
@@ -15,7 +16,7 @@ const PATIENCE: Duration = Duration::from_secs(30);
 /// Full-rate bus traffic for `seconds`. Every frame carries a counter, so losses cannot hide.
 pub async fn traffic(link: &Link, seconds: u64) -> Result<String> {
     let mut packets = Box::pin(link.packets().await?);
-    link.command(Command::SelfTest(true)).await?;
+    link.command(Command::SelfTest(SelfTest::Traffic)).await?;
     let end = Instant::now() + Duration::from_secs(seconds);
     let (mut frames, mut missing, mut wrong, mut lost_packets) = (0u32, 0u32, 0u32, 0u32);
     let (mut next_count, mut next_seq): (Option<u32>, Option<u8>) = (None, None);
@@ -44,7 +45,7 @@ pub async fn traffic(link: &Link, seconds: u64) -> Result<String> {
             }
         }
     }
-    link.command(Command::SelfTest(false)).await?;
+    link.command(Command::SelfTest(SelfTest::Off)).await?;
     let (first, last) = (first.unwrap_or_default(), last.unwrap_or_default());
     let engine = (last.engine_frames - first.engine_frames, last.engine_errors - first.engine_errors);
     let report = format!(
@@ -63,6 +64,48 @@ pub async fn traffic(link: &Link, seconds: u64) -> Result<String> {
     ensure!(engine.0 as u64 > 3000 * seconds && engine.1 == 0, "engine bus: {report}");
     ensure!(missing + wrong + lost_packets + last.errors - first.errors == 0, "{report}");
     Ok(report)
+}
+
+/// Requests to the engine computer, sent and heard inside the Pico, and every reason to refuse one.
+pub async fn sending(link: &Link) -> Result<String> {
+    let mut packets = Box::pin(link.packets().await?);
+    let settle = Duration::from_millis(400);
+    let refused = async |want: Refusal| {
+        let said = link.ask(Request::Live(0x0C)).await.err().map(|e| e.to_string()).unwrap_or_default();
+        ensure!(said.contains(want.reason()), "expected {want:?}, got {said:?}");
+        anyhow::Ok(())
+    };
+
+    link.command(Command::SelfTest(SelfTest::Parked)).await?;
+    sleep(settle).await;
+    let requests: Vec<_> = (0..50)
+        .map(|pid| Request::Live(pid * 5))
+        .chain([Request::Codes, Request::PendingCodes, Request::Continue])
+        .collect();
+    for request in &requests {
+        link.ask(*request).await?;
+        sleep(Duration::from_millis(Guard::APART_MS as u64)).await;
+    }
+    let mut heard = vec![];
+    let end = Instant::now() + settle;
+    while let Ok(Some(packet)) = timeout_at(end, packets.next()).await {
+        if let Packet::Frames { frames, .. } = packet {
+            heard.extend(frames.into_iter().filter(|f| f.bus == Bus::Engine).map(|f| f.frame));
+        }
+    }
+    let sent: Vec<_> = requests.iter().map(|r| r.frame()).collect();
+    ensure!(heard == sent, "sent {} requests but heard {}: {heard:?}", sent.len(), heard.len());
+
+    link.command(Command::SelfTest(SelfTest::Moving)).await?;
+    sleep(settle).await;
+    refused(Refusal::NotParked).await?;
+    link.command(Command::SelfTest(SelfTest::Deaf)).await?;
+    sleep(settle).await;
+    refused(Refusal::NoEcho).await?;
+    link.command(Command::SelfTest(SelfTest::Off)).await?;
+    sleep(settle).await;
+    refused(if SPEED_CONFIRMED { Refusal::NotParked } else { Refusal::Locked }).await?;
+    Ok(format!("{} requests sent and heard intact; refused when moving, unheard and not in a test", sent.len()))
 }
 
 pub async fn reconnects(adapter: &Adapter, mut link: Link, times: u32) -> Result<(Link, String)> {

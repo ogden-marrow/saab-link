@@ -1,3 +1,4 @@
+use saab_core::request::Request;
 use saab_core::update::*;
 
 /// Stands in for the Pico: feeds chunks in and collects what would be written to flash.
@@ -98,13 +99,15 @@ fn commands_round_trip() {
         Command::Begin { len: 123_456, tag: TAG },
         Command::Commit { signature: [7; 64] },
         Command::Confirm,
-        Command::SelfTest(true),
-        Command::SelfTest(false),
+        Command::SelfTest(SelfTest::Off),
+        Command::SelfTest(SelfTest::Deaf),
+        Command::Ask(Request::Live(0x0C)),
+        Command::Ask(Request::Codes),
         Command::UsbBoot,
     ] {
         assert_eq!(Command::parse(&c.to_bytes()), Some(c));
     }
-    for bad in [&[][..], &[0], &[1, 2, 3], &[2; 10], &[99], &[4], &[4, 7]] {
+    for bad in [&[][..], &[0], &[1, 2, 3], &[2; 10], &[99], &[4], &[4, 7], &[6, 9, 0], &[6, 2, 1]] {
         assert_eq!(Command::parse(bad), None, "{bad:?}");
     }
 }

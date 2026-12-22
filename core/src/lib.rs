@@ -2,5 +2,6 @@
 #![no_std]
 
 pub mod can;
+pub mod request;
 pub mod update;
 pub mod wire;

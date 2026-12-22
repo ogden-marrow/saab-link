@@ -5,6 +5,7 @@
 //! cost a resend. `Commit` carries an Ed25519 signature over the image's SHA-512. The new build runs
 //! on trial until the laptop sends `Confirm`; without that, the bootloader restores the old one.
 
+use crate::request::Request;
 use heapless::Vec;
 
 /// Flash erase unit. Chunks never cross one, so a chunk completes at most one sector.
@@ -85,6 +86,26 @@ impl Assembler {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum SelfTest {
+    Off,
+    /// Both buses full, to test receiving.
+    Traffic,
+    /// To test sending: the body bus says the car stands still, and the Pico hears what it sends.
+    Parked,
+    /// As `Parked`, but the car is moving.
+    Moving,
+    /// As `Parked`, but the Pico does not hear itself. Needs nothing connected to GP22.
+    Deaf,
+}
+
+impl SelfTest {
+    pub fn from_u8(value: u8) -> Option<Self> {
+        [Self::Off, Self::Traffic, Self::Parked, Self::Moving, Self::Deaf].into_iter().find(|m| *m as u8 == value)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Begin {
         len: u32,
@@ -94,8 +115,10 @@ pub enum Command {
         signature: [u8; 64],
     },
     Confirm,
-    /// Generate bus traffic on the Pico's own input pin, to test it without a car.
-    SelfTest(bool),
+    /// Generate bus traffic inside the Pico, to test it without a car.
+    SelfTest(SelfTest),
+    /// Ask the engine computer something, if `request::Guard` allows it.
+    Ask(Request),
     /// Restart as a USB drive. Development builds only.
     UsbBoot,
 }
@@ -107,8 +130,9 @@ impl Command {
             Self::Begin { len, tag } => (1, &len.to_le_bytes(), tag),
             Self::Commit { signature } => (2, signature, &[]),
             Self::Confirm => (3, &[], &[]),
-            Self::SelfTest(on) => (4, &[*on as u8], &[]),
+            Self::SelfTest(mode) => (4, &[*mode as u8], &[]),
             Self::UsbBoot => (5, &[], &[]),
+            Self::Ask(request) => (6, &request.to_bytes(), &[]),
         };
         let _ = out.push(kind);
         let _ = out.extend_from_slice(a);
@@ -124,8 +148,9 @@ impl Command {
             }
             (2, 64) => Self::Commit { signature: rest.try_into().ok()? },
             (3, 0) => Self::Confirm,
-            (4, 1) if rest[0] <= 1 => Self::SelfTest(rest[0] == 1),
+            (4, 1) => Self::SelfTest(SelfTest::from_u8(rest[0])?),
             (5, 0) => Self::UsbBoot,
+            (6, 2) => Self::Ask(Request::parse(rest.try_into().ok()?)?),
             _ => return None,
         })
     }

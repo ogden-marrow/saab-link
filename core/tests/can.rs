@@ -133,3 +133,22 @@ fn thins_each_message_separately() {
     assert_eq!(passed(&mut t, 0x110), 20);
     assert_eq!(passed(&mut t, 0x120), 20);
 }
+
+#[test]
+fn passes_every_diagnostic_reply() {
+    let mut t = Thinner::new();
+    assert!((0..5).all(|_| t.pass(0x7E8, 1000)));
+}
+
+#[test]
+fn transmitted_words_decode_once_acknowledged() {
+    for fill in [0x00, 0x0C, 0xFF, 0x55] {
+        let f = Frame::new(0x7E0, false, &[fill; 8]);
+        let words = transmit_words(&f);
+        assert_eq!(words.last().unwrap() & 1, 1, "must leave the bus recessive");
+        let sent = words.iter().flat_map(|w| (0..32).rev().map(move |i| w >> i & 1 == 1));
+        let mut rx = BitDecoder::new();
+        let bits = idle().into_iter().chain(sent).chain([false]).chain(idle());
+        assert_eq!(bits.filter_map(|b| rx.push(b)).collect::<Vec<_>>(), [Ok(f)]);
+    }
+}

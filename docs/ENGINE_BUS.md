@@ -1,4 +1,4 @@
-# Listening to the engine bus
+# The engine bus: listening and asking
 
 ![Wiring](wiring-engine.svg)
 
@@ -34,8 +34,8 @@ Work with the Pico unplugged and nothing connected to the car.
 
 3. Connect the car last, ignition off, ground (pin 5) first. Keep clear of pin 16.
 
-CTX tied to 3.3 V keeps the transceiver from ever driving the bus. Talking later means moving that one wire to j14
-(GP21), with the limits in #19 in the firmware first.
+CTX tied to 3.3 V keeps the transceiver from ever driving the bus. Start this way, and only move that wire once
+listening works: see [Asking](#asking).
 
 ## Is it working?
 
@@ -57,8 +57,26 @@ Leads from [openLAN93ng](https://github.com/jbsanderson92/openLAN93ng), all unco
 
 Change one thing at a time and note when, as with the body bus.
 
-## Then ask
+## Asking
 
-What the engine computer does not broadcast, it may answer when asked: standard OBD2 mode 01 requests to `0x7E0`, with
-replies on `0x7E8`. That covers intake pressure, ignition advance, fuel trims, lambda and catalyst temperature where the
-car supports them. Read requests only, and only while parked.
+What the engine computer does not broadcast, it may answer when asked, in standard OBD2: requests to `0x7E0`, replies on
+`0x7E8`. That covers ignition timing, fuel trims, lambda, catalyst temperature and trouble codes, where the car supports
+them. `saab-link ask "engine speed"`, `saab-link ask codes`, or the `ask_engine` tool.
+
+The firmware sets the limits ([request.rs](../core/src/request.rs)), so the laptop cannot get around them:
+
+- Only read requests exist: live values, trouble codes, and "send the rest". There is no way to send any other message.
+- Only while the body bus has said within the last second that the car stands still. Both buses must be connected.
+- At most ten a second, each one asked for by the laptop, so nothing is sent once the connection drops.
+- **Locked for now**: `SPEED_CONFIRMED` is false. The speed is expected in bytes 4 and 5 of `0x108`, but every recording so
+  far is of a parked car. Record a short drive on the body bus, with a passenger handling the laptop, check those bytes
+  against the speedometer, then set it to true.
+
+Then, with the car disconnected, move the CTX wire from the right red rail to j14 (GP21, Pico pin 27). Start with
+`engine speed`, which the rev counter confirms.
+
+## Recording the Tech 2
+
+The Pico can listen while a Tech 2 (with its CANdi module, which this car needs) works, which shows the exact messages behind its body functions. This needs an OBD2 Y
+splitter, and only the body bus wiring. While parked, record and use one function at a time, such as a lamp test, noting
+when. Keep to reading and simple output tests: programming, keys and security access stay on the Tech 2, unrecorded.
