@@ -62,7 +62,8 @@ SW_MODE0/MODE1: 0/0 sleep, 1/1 normal, 0/1 wake-up voltage, 1/0 high speed.
 
 Upload `hardware/fab/obd-gerbers.zip`, then `bom.csv` and `cpl.csv`. Four layers, 76 x 62 mm, assembly on the top side.
 J1 and J2 (C55238956) are soldered by hand. Before paying, check stock of U2 (C5366877), U3 (C235992) and the
-connectors, and check in the placement preview that pin 1 of U1 to U5 and the diode directions match the board.
+connectors, and check in the placement preview that every part sits on its pads and pin 1 matches the board. `fab.sh`
+already corrects for how JLCPCB turns and centres parts. Quoted 2026-12-21: $91.79 for 5 boards with 2 assembled, before shipping.
 
 ## Regenerating
 

@@ -18,17 +18,26 @@ kicad-cli sch export bom --exclude-dnp --group-by 'LCSC' --ref-range-delimiter '
   -o "$OUT/bom.csv" obd.kicad_sch >/dev/null
 sed -i 's/"[^",:]*:\([^",]*\)"/"\1"/' "$OUT/bom.csv"   # drop the library prefix from Footprint
 
-# CPL (JLC columns): Designator, Mid X, Mid Y, Layer, Rotation
-kicad-cli pcb export pos --format csv --units mm --use-drill-file-origin --exclude-dnp -o "$OUT/pos.csv" "$PCB" >/dev/null
-python3 - "$OUT/pos.csv" "$OUT/cpl.csv" <<'PY'
+# CPL (JLC columns): JLC places a part by the centre of its pads, and turns some packages differently from KiCad.
+# Both were checked in JLC's placement preview; check it again for any new package.
+python3 - "$PCB" "$OUT/cpl.csv" 2>/dev/null <<'PY'
 import csv, sys
-rows = list(csv.DictReader(open(sys.argv[1])))
+import pcbnew
+TURN = {"SOIC-8": 270, "TI_SO-PowerPAD-8": 270, "SOT-23-6": 270, "SOT-23": 180}  # first match wins
+board = pcbnew.LoadBoard(sys.argv[1])
+origin = board.GetDesignSettings().GetAuxOrigin()
 with open(sys.argv[2], "w", newline="") as f:
     w = csv.writer(f, quoting=csv.QUOTE_ALL)
     w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
-    for r in rows:
-        w.writerow([r["Ref"], f'{float(r["PosX"]):.4f}mm', f'{float(r["PosY"]):.4f}mm',
-                    "Top" if r["Side"] == "top" else "Bottom", f'{float(r["Rot"]) % 360:g}'])
+    for fp in sorted(board.GetFootprints(), key=lambda fp: fp.GetReference()):
+        if fp.IsExcludedFromPosFiles() or fp.IsDNP():
+            continue
+        boxes = [p.GetBoundingBox() for p in fp.Pads() if p.GetNumber()]
+        x = (min(b.GetLeft() for b in boxes) + max(b.GetRight() for b in boxes)) / 2 - origin.x
+        y = origin.y - (min(b.GetTop() for b in boxes) + max(b.GetBottom() for b in boxes)) / 2
+        name = str(fp.GetFPID().GetLibItemName())
+        turn = next((t for k, t in TURN.items() if name.startswith(k)), 0)
+        w.writerow([fp.GetReference(), f"{x / 1e6:.4f}mm", f"{y / 1e6:.4f}mm", "Bottom" if fp.IsFlipped() else "Top",
+                    f"{(fp.GetOrientationDegrees() + turn) % 360:g}"])
 PY
-rm "$OUT/pos.csv"
 echo "fab outputs in hardware/$OUT"
