@@ -140,11 +140,17 @@ def dump(n):
 def load(lib_id):
     lib, name = lib_id.split(":")
     path = f"{HW}/obd.kicad_sym" if lib == "obd" else f"{SYM}/{lib}.kicad_sym"
-    for s in parse(open(path).read())[1:]:
-        if s[0] == "symbol" and s[1] == f'"{name}"':
-            assert not any(c[0] == "extends" for c in s if isinstance(c, list)), f"{lib_id} extends another symbol"
-            return [s[0], f'"{lib_id}"'] + s[2:]
-    raise SystemExit(f"no symbol {lib_id}")
+    every = {s[1].strip('"'): s for s in parse(open(path).read())[1:] if s[0] == "symbol"}
+    if name not in every:
+        raise SystemExit(f"no symbol {lib_id}")
+    sym = every[name]
+    base = next((c[1].strip('"') for c in sym if isinstance(c, list) and c[0] == "extends"), None)
+    if base:  # flatten, as KiCad does: the child's properties over the parent's drawing
+        own = {c[1]: c for c in sym if isinstance(c, list) and c[0] == "property"}
+        body = [own.pop(c[1], c) if isinstance(c, list) and c[0] == "property" else c for c in every[base][2:]]
+        sym = sym[:2] + list(own.values()) + [
+            [c[0], c[1].replace(base, name, 1)] + c[2:] if isinstance(c, list) and c[0] == "symbol" else c for c in body]
+    return [sym[0], f'"{lib_id}"'] + sym[2:]
 
 
 def pins(sym):
@@ -164,6 +170,7 @@ def g(v):
 
 ROOT = uid("root")
 out, libs = [], {}
+PROJECT = "obd"
 
 
 def place(ref, lib_id, value, fp, lcsc, nets, x, y, power=False):
@@ -187,7 +194,7 @@ def place(ref, lib_id, value, fp, lcsc, nets, x, y, power=False):
             out.append(f'(property "{k}" "{v}" (at {px:.2f} {py:.2f} 0){hide if hid else ""} (effects (font (size 1.27 1.27)){just}))')
     for num, *_ in every:
         out.append(f'(pin "{num}" (uuid "{uid(ref, num)}"))')
-    out.append(f'(instances (project "obd" (path "/{ROOT}" (reference "{ref}") (unit 1)))))')
+    out.append(f'(instances (project "{PROJECT}" (path "/{ROOT}" (reference "{ref}") (unit 1)))))')
     assert power or {n for n, *_ in every} == set(nets), (ref, sorted({n for n, *_ in every} ^ set(nets)))
     done = set()
     for num, px, py, ang in every:
@@ -210,22 +217,22 @@ def label(net, x, y, d, key):
     out.append(f'(global_label "{net}" (shape passive) (at {x:.2f} {y:.2f} {rot}) (effects (font (size 1.1 1.1)) (justify {just})) (uuid "{uid(*key, "l")}"))')
 
 
-def main():
+def write(path, title, rev, PARTS, FLAGS, BLOCKS, paper="A2"):
     for p in PARTS:
         place(*p)
     for i, (net, x, y) in enumerate(FLAGS, 1):
         x, y = float(g(x)), float(g(y))
         place(f"#FLG{i:02}", "power:PWR_FLAG", "PWR_FLAG", "", "", {}, x, y, power=True)
         label(net, x, y, (0, 1), ("flag", net))
-    for title, x0, y0, x1, y1 in BLOCKS:
-        out.append(f'(rectangle (start {x0} {y0}) (end {x1} {y1}) (stroke (width 0.2) (type dash)) (fill (type none)) (uuid "{uid("box", title)}"))')
-        out.append(f'(text "{title}" (exclude_from_sim no) (at {x0 + 2} {y0 + 4} 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "{uid("txt", title)}"))')
-    with open(f"{HW}/obd.kicad_sch", "w") as f:
-        f.write(f'(kicad_sch (version 20250114) (generator "schematic.py") (generator_version "9.0") (uuid "{ROOT}") (paper "A2")\n'
-                '(title_block (title "Saab Link board") (rev "A") (comment 1 "Two-way OBD-II Bluetooth interface"))\n(lib_symbols\n'
+    for text, x0, y0, x1, y1 in BLOCKS:
+        out.append(f'(rectangle (start {x0} {y0}) (end {x1} {y1}) (stroke (width 0.2) (type dash)) (fill (type none)) (uuid "{uid("box", text)}"))')
+        out.append(f'(text "{text}" (exclude_from_sim no) (at {x0 + 2} {y0 + 4} 0) (effects (font (size 2 2) (bold yes)) (justify left)) (uuid "{uid("txt", text)}"))')
+    with open(path, "w") as f:
+        f.write(f'(kicad_sch (version 20250114) (generator "schematic.py") (generator_version "9.0") (uuid "{ROOT}") (paper "{paper}")\n'
+                f'(title_block (title "{title}") (rev "{rev}") (comment 1 "Two-way OBD-II Bluetooth interface"))\n(lib_symbols\n'
                 + "\n".join(map(dump, libs.values())) + "\n)\n" + "\n".join(out)
                 + '\n(sheet_instances (path "/" (page "1")))\n(embedded_fonts no)\n)\n')
 
 
 if __name__ == "__main__":
-    main()
+    write(f"{HW}/obd.kicad_sch", "Saab Link board", "A", PARTS, FLAGS, BLOCKS)

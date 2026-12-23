@@ -20,7 +20,7 @@ static item pop(void) {
 
 static int oct(int dx, int dy) { dx = abs(dx); dy = abs(dy); return dx > dy ? 10 * dx + 4 * dy : 10 * dy + 4 * dx; }
 
-// passable[2*H*W], viaok[H*W], src/tgt[2*H*W]; tp = target points (x,y pairs), ntp of them.
+// passable[2*H*W] and viaok[H*W]: 0 = no, 1 = free, more = usable at (value - 1) * 10 extra cost; src/tgt[2*H*W]; tp = target points (x,y pairs), ntp of them.
 // Returns path length (cells, target first) written to out, or -1.
 int astar(int W, int H, const uint8_t *passable, const uint8_t *viaok, const uint8_t *src, const uint8_t *tgt,
           const int32_t *tp, int ntp, int via_cost, int bpen, int32_t *out, int maxlen) {
@@ -50,12 +50,12 @@ int astar(int W, int H, const uint8_t *passable, const uint8_t *viaok, const uin
         if (d >= 4) {  // no corner cutting
           if (!passable[l * W * H + y * W + nx] || !passable[l * W * H + ny * W + x]) continue;
         }
-        cost = C[d] + (l ? bpen : 0);
+        cost = C[d] + (l ? bpen : 0) + 10 * (passable[j] - 1);
       } else {
         if (!viaok[y * W + x]) continue;
         j = (1 - l) * W * H + y * W + x;
         if (!passable[j]) continue;
-        cost = via_cost;
+        cost = via_cost + 100 * (viaok[y * W + x] - 1);
       }
       int ng = gi + cost;
       if (ng < g[j]) {

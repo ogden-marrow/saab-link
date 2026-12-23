@@ -1,6 +1,6 @@
 # Rev B: a software-defined OBD2 interface
 
-Status: specification. No schematic yet. It is meant to replace rev A ([BOARD.md](BOARD.md)), which has not been built.
+Status 2026-12-23: schematic and layout done; both pass KiCad's checks with no errors or warnings. Nothing built or ordered. LTE, GPS and radar are left out of this version. It is meant to replace rev A ([BOARD.md](BOARD.md)), which has not been built.
 
 "Universal" here means the board can physically reach every signal pin of the J1962 connector, and firmware decides what each bus means.
 
@@ -10,12 +10,14 @@ Two processors, split by trust:
 
 | | Car processor | Radio processor |
 |---|---|---|
-| Part | STM32G474VET3 (Cortex-M4F, 170 MHz, 512 KB dual-bank flash, 3 × FDCAN, −40 to 125 °C) | ESP32-C6-WROOM-1, as on rev A |
-| Owns | Every bus transceiver, relay output, sensor input, GPS | Bluetooth, Wi-Fi, LTE modem, app protocol |
+| Part | STM32G474RBT3 (Cortex-M4F, 170 MHz, 128 KB dual-bank flash, 3 × FDCAN, −40 to 125 °C) | ESP32-C6-WROOM-1, as on rev A |
+| Owns | Every bus transceiver, output, input, SD card | Bluetooth, Wi-Fi, USB, app protocol |
 | Software | Rust, Embassy with interrupt-priority executors | Rust, Embassy |
 | Rule | Decides what may be sent | Can only ask |
 
-They talk over SPI plus one interrupt line, with a CRC and sequence number on each message. The modem and the radios have no electrical path to a bus.
+They talk over SPI plus one interrupt line each way, with a CRC and sequence number on each message. The radio processor has no electrical path to a bus, to the send lock or to the car processor's reset.
+
+If 128 KB of flash runs out, STM32G473RCT6 (256 KB) has the same pins. The car processor's USB pins carry CAN A, so it is programmed through header J5. USB-C belongs to the radio processor.
 
 The ESP32-C6 alone is not enough: it has two CAN controllers, neither supports CAN FD, and its radio stack shares the core that would handle bus timing.
 
@@ -24,39 +26,32 @@ Car processor priorities, highest first:
 1. CAN receive and hardware timestamp (interrupt)
 2. Transmit gate and watchdog
 3. Protocol timing: ISO-TP, GMLAN, K-line
-4. Inputs, GPS, IMU
+4. Inputs
 5. Logging and the link to the radio processor
 
 Embassy matches the firmware we already have. If certified or threaded RTOS services are needed later, Zephyr supports the same chip.
 
 ## OBD2 pins
 
+J1 and J2 are two 8-way terminals carrying OBD pins 1 to 8 and 9 to 16 in order.
+
 | Pin | Use | Hardware | Fitted |
 |---|---|---|---|
-| 1 | Single-wire CAN, 33.3 / 83.3 kbit/s. Saab I-bus | NCV7356 on FDCAN2 | Yes |
-| 6, 14 | High-speed CAN. Saab P-bus, 500 kbit/s | TCAN1044AV on FDCAN1 | Yes |
-| 3, 11 or 12, 13 | Second CAN on other makes | DPDT signal relay selects the pair; MCP2518FD + TCAN1044AV over SPI | Yes |
-| 7, 15 | K-line and L-line: ISO 9141-2, KWP2000 | L9637D on a UART, L-line driver | Yes |
-| 2, 10 | J1850 VPW and PWM | Discrete driver and comparator on timer pins | Footprints only |
-| 8, 9 | Maker-specific | Protected input to ADC and timer | Yes, input only |
+| 1 | Single-wire CAN, 33.3 / 83.3 kbit/s. Saab I-bus | NCV7356 on FDCAN2, rev A's circuit | Yes |
+| 6, 14 | CAN A. Saab P-bus, 500 kbit/s | TJA1051T/3 on FDCAN1 | Yes |
+| 3, 11 | CAN B on other makes | TJA1051T/3 on FDCAN3 (PA8, PA15) | Yes |
+| 12, 13 | CAN C on other makes | TJA1051T/3 on FDCAN3 (PB3, PB4) | Yes |
+| 7, 15 | K-line and L-line: ISO 9141-2, KWP2000 | L9637D on USART1, transistor for L, switched 500 Ω pull-ups | Yes |
+| 2, 10 | J1850 VPW and PWM | Discrete driver and LM393 on timer pins | Footprints only |
+| 8, 9 | Maker-specific | 100k/20k divider to ADC and timer, 0 to 19 V | Yes, input only |
 | 4, 5 | Chassis and signal ground | | Yes |
-| 16 | Battery | Fused, reverse and load-dump protected | Yes |
+| 16 | Battery | Fused, reverse and surge protected | Yes |
+
+CAN B and C share one controller: firmware moves it from one pair to the other, so only one of them works at a time. All three CAN chips support CAN FD.
 
 Pins 1, 6 and 14 are the only data pins this Saab uses, as far as we know. The rest serve other cars. A plain LIN transceiver is not used on pin 7 because its dominant timeout can cut off the 200 ms bits of 5-baud initialisation.
 
-No 120 Ω terminator on any car-side port; the car has its own. DoIP (Ethernet on 3, 11, 12, 13) is left out.
-
-## Radar port
-
-FDCAN3 with its own TCAN1044AV goes to a separate 4-way connector: CAN H, CAN L, switched 12 V, ground. It has a 120 Ω terminator on a jumper and never connects to the car's buses. The switch allows 1.5 A; a Continental ARS 408-21 is rated 6.6 W typical and 12 W peak at 500 kbit/s.
-
-Stages:
-
-1. **Show** distance and closing speed. Needs nothing sent to the car.
-2. **Warn** when closing too fast.
-3. **Adjust the set speed.** The engine computer stays the cruise controller. No braking, so it can only lift off, and the driver must brake.
-
-Stage 3 has no approved method yet. The published specification puts the cruise stalk in P-bus message `0x2B0`, sent by the steering column module every 100 ms. Sending a second copy of a message that another module already sends can collide on the bus and leaves two sources disagreeing. It also breaks the rule in #19 that nothing is sent while moving. It needs its own design review and stays off in firmware.
+No 120 Ω terminator on the board; the car has its own. On the bench, add one outside. DoIP (Ethernet on 3, 11, 12, 13) is left out.
 
 ## Starting the engine with the factory starter
 
@@ -99,59 +94,83 @@ It is a good map of where to look. Nothing from it may be sent to the car until 
 
 ## Transmit safety
 
-In hardware:
+In hardware, all eight transmit lines pass through one 74HC245 buffer (U6). While its enable is high the outputs float and resistors hold every bus idle. Enable goes low only when both are true:
 
-- Each car-side transmit line passes through a gate that is off at reset, so the board only listens until firmware arms it.
-- One physical switch disables transmit on every car bus.
-- An external watchdog drops the gates if the car processor stalls.
+- Switch SW3 is on.
+- Firmware keeps toggling TX_KICK. A small charge pump turns that into the enable; a pin stuck high or low lets it drain in about 10 ms. The toggle must come from the main loop, not a timer, or a stalled program would keep the lock open.
 
-In car-processor firmware, as in #19: listed messages only, rate limits, nothing while moving or with speed unknown, nothing about keys or security access, stop when the link drops. Commands arriving over LTE must be signed and carry a counter so an old one cannot be replayed.
+A yellow light shows when sending is possible, and the car processor can read the same line. The three CAN chips also have their own listen-only pin, held in listen-only by a resistor.
 
-## LTE and GPS
-
-- **LTE:** a mini PCIe socket and SIM holder rather than a soldered module. The antenna work and carrier approval stay with the card, and it can be swapped when a network closes. Candidate: Quectel EG25-G Mini PCIe. Before the schematic, check its UART pins and levels, and approval on the chosen carrier.
-- **GPS:** unpopulated footprint for a u-blox MAX-M10S with antenna connector, plus a header with UART and pulse-per-second. The phone does speed correction until then. Many LTE cards also contain GPS.
+In car-processor firmware, as in #19: listed messages only, rate limits, nothing while moving or with speed unknown, nothing about keys or security access, stop when the link drops.
 
 ## Power
 
 ```
-OBD 16 ── fuse ── reverse/load-dump ─┬─ 5 V buck, 3.5 A ─┬─ 3.3 V logic, always on
-                                     │                   ├─ 3.3 V modem, 3 A, switched
-                                     │                   └─ 5 V transceivers and Qwiic, switched
-                                     └─ high-side switch ── radar 12 V
+OBD 16 ── fuse ── surge/reverse ── VIN ─┬─ 3.3 V, always on: both processors, SD, Qwiic
+                                        ├─ 5 V, off at reset: CAN chips
+                                        ├─ single-wire CAN and K-line chips
+                                        └─ switched K-line and L-line pull-ups
 ```
 
-- The modem needs its own supply and bulk capacitance: LTE cards draw bursts of around 2 A.
-- Rev A's 0.5 A fuse is too small. Size the new one after the modem is measured, and below the car's own fuse for pin 16.
-- The radar should use an ignition-switched feed where possible, not the OBD2 connector.
-- Target with the car asleep: under 1 mA with the modem off. Staying reachable over LTE costs more, so the modem wakes on a schedule and stays off below a set battery voltage.
+- Both supplies are rev A's TPS54360B circuit. The second is set to 4.8 V. By a hand estimate rev A's compensation values still suit it (crossover near 14 kHz, zero near 530 Hz, 500 kHz switching); confirm with a load step on the bench.
+- With 5 V off the CAN chips put no load on the bus, but they also cannot wake the board. The body bus can.
+- Target with the car asleep: under 1 mA. Rough estimate 0.5 to 0.7 mA; measure it.
+- On USB power alone the 5 V rail drops out, so the CAN chips are off.
 
 ## Expansion
 
-- Qwiic (I²C, 3.3 V) and a header with SPI, UART and spare pins
-- 4 protected inputs, 0–16 V, analog or digital
-- 4 protected low-side outputs and 2 relay contacts. None go to the starter or clutch circuits
-- microSD for logs, IMU (LSM6DSO), USB-C on both processors
+- Qwiic (I²C, 3.3 V) for a motion sensor, GPS or anything else
+- J3: fused 12 V, 2 low-side outputs (100 mA) and 2 switch-to-ground inputs, wired like rev A's J2. None go to the starter or clutch circuits
+- microSD for logs
 
-## Parts checked at JLCPCB, 2026-12-22
+## Layout
 
-| Part | Number | Stock | Each |
+100 × 80 mm, four layers, all parts on top: signals on the outer layers, ground on the second, 3.3 V on the third. OBD terminals along the bottom with their bus chips above them, supplies on the right, radio antenna at the top edge with no copper under it.
+
+The terminals have staggered legs, and their drawing leaves open which row pin 1 is in. Each way therefore has a hole in both rows, so either version fits.
+
+To rebuild it from the schematic, in `hardware/`:
+
+```
+kicad-cli sch export netlist --format kicadsexpr -o /tmp/b.net rev-b/obd-b.kicad_sch
+cc -O2 -shared -fPIC -o tools/astar.so tools/astar.c
+python3 tools/place_b.py /tmp/b.net rev-b/obd-b.kicad_pcb
+LAYOUT=place_b python3 tools/route.py rev-b/obd-b.kicad_pcb 8 2500
+```
+
+8 is the random seed used; some others leave a ground pin with too few connections to the pour, so run the design rule check after any change.
+
+## Parts
+
+Of 56 different parts, 41 are on JLCPCB's Basic or Preferred lists. The other 15 are Extended, two of them terminals soldered by hand. Local database of 2026-12-18; recheck before ordering.
+
+| Extended part | Number | Stock | Each |
 |---|---|---|---|
-| STM32G474VET3 | C2970837 | 103 | $8.80 |
-| MCP2518FDT-E/SL | C626758 | 23,100 | $1.51 |
-| TCAN1044AVDRQ1 | C3234993 | 4,580 | $1.07 |
-| L9637D | C153038 | 2,646 | $1.73 |
-| G6K-2F-Y 5 V relay | C31894287 | 1,061 | $1.26 |
-| LSM6DSOTR | C2655100 | 23,433 | $4.00 |
-| MAX-M10S (not fitted) | C4153167 | 205 | $10.79 |
+| MX250-3.5-08P-B (8-way terminal) | C7470122 | 565 | $0.43 |
+| 1812L050/60GR | C19078719 | 107,430 | $0.06 |
+| TPS54360BDDAR | C524806 | 58,931 | $0.76 |
+| CYH74-33UH | C2879696 | 10,078 | $0.20 |
+| STM32G474RBT3 | C1235414 | 4,583 | $4.06 |
+| ESP32-C6-WROOM-1-N8 | C5366877 | not in the database |  |
+| TYPE-C-31-M-12 | C165948 | 367,975 | $0.19 |
+| MSK12C02 | C431540 | 206,716 | $0.06 |
+| MX250A-3.50-6P-11 | C55238956 | 300 | $0.30 |
+| TJA1051T/3/1J | C38695 | 287,875 | $0.58 |
+| NCV7356D1R2G | C235992 | 593 | $2.53 |
+| SWPA3015S470MT | C83435 | 11,366 | $0.04 |
+| E-L9637D013TR | C153038 | 2,646 | $1.73 |
+| DM3AT-SF-PEJM5 | C114218 | 16,676 | $1.40 |
+| SM04B-SRSS-TB(LF)(SN) | C160404 | 60,891 | $0.22 |
 
-Stock comes from the local parts database and must be rechecked before ordering. The STM32 is the scarce one. The mini PCIe socket is not chosen yet.
+Parts come to about $18 a board plus the ESP32 module, before the board, assembly and fees. The scarcest is the 6-way terminal, then the 8-way terminal (two per board) and the NCV7356.
 
-## Before the schematic
+## Before ordering
 
-1. Record the P-bus with a USB CAN adapter in listen-only mode on pins 6 and 14 (#18).
-2. In that recording, find `0x140`, `0x2B0`, clutch, neutral, brake and wheel speeds during a normal start and a drive with a passenger logging.
-3. Choose the LTE carrier and card, then the radar.
+1. Check every new package against its datasheet drawing, and its rotation in JLCPCB's preview.
+2. Make the fabrication files; `fab.sh` only does rev A so far.
+3. Record the P-bus with a USB CAN adapter in listen-only mode on pins 6 and 14 (#18). This needs no board and can happen any time.
+
+The schematic is generated: edit `hardware/tools/rev_b.py`, run it, then open `hardware/rev-b/obd-b.kicad_sch`.
 
 ## Bring-up
 

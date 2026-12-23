@@ -22,6 +22,8 @@ J1_X, J2_X = 11.5, -27.5
 J1_NAMES = [("12V", "16"), ("GND", "4"), ("SW", "1"), ("GND", "5"), ("CANH", "6"), ("CANL", "14")]  # signal, OBD-II pin
 J2_NAMES = ["12V", "GND", "OUT1", "OUT2", "IN1", "IN2"]
 POWER_NETS = {"GND", "+3V3", "VIN", "SW", "BAT_12V", "FUSED_12V", "VBUS"}
+# nets to route first: supply loop, then the tight-pitch USB pins, then the supply feed
+FIRST = {"SW": 9, "BOOT": 9, "COMP": 8, "FB": 8, "COMP_RC": 8, "RT": 8, "USB_DN": 7, "USB_DP": 7, "VBUS": 6, "VIN": 5, "OUT1_G": 4, "OUT2_G": 4, "BAT_SENSE": 3, "CAN_L": 3, "CAN_H": 3}
 TESTPOINTS = [("TP1", "+3V3", -4.5, -28.0), ("TP2", "GND", -1.5, -28.0), ("TP3", "VIN", 1.5, -28.0), ("TP4", "ESP_EN", 4.5, -28.0)]
 TP_NAME = {"+3V3": "3V3", "ESP_EN": "EN"}
 
@@ -127,6 +129,25 @@ def add_outlined(board, tx):
         g.AddItem(sh)
 
 
+def labels(text):
+    """Silkscreen wording. text(string, x, y, size, back=False)"""
+    for i, (name, obd) in enumerate(J1_NAMES):
+        text(name, J1_X + 3.5 * i, TERM_Y + 3.6, 0.8)
+        text(f"{name} = OBD {obd}", J1_X + 8.75, 9.0 - 2.4 * i, 1.6, back=True)
+    for i, name in enumerate(J2_NAMES):
+        text(name, J2_X + 3.5 * i, TERM_Y + 3.6, 0.8)
+        text(name, J2_X + 3.5 * i, -14.0, 0.8, back=True)
+    text("SAAB LINK", 0, 18.0, 4.0, back=True)
+    text("REV A   ESP32-C6   BODY + ENGINE CAN", 0, 14.2, 1.2, back=True)
+    text("CAR CABLE", J1_X + 8.75, 11.2, 1.6, back=True)
+    for s, x, y in (("RESET", -17.0, 23.8), ("BOOT", -17.0, 9.2), ("USB", -34.0, 20.0), ("BODY BUS", 21.0, 18.0), ("ENGINE BUS", 21.0, 4.8),
+                    ("STATUS", -3.0, -22.0), ("BUS", 3.0, -22.0), ("120R", 30.0, -9.5)):
+        text(s, x, y, 1.0)
+
+    for i, name in enumerate(("3V3", "GND", "TX", "RX")):
+        text(name, 32.2, 22.8 - 2.54 * i, 0.8)
+
+
 def main(netlist, path):
     comps, padnet = parse_netlist(netlist)
     if set(comps) != set(PLACE):
@@ -206,21 +227,7 @@ def main(netlist, path):
     for ref, net, x, y in TESTPOINTS:
         extra("TestPoint", "TestPoint_Pad_D1.5mm", ref, x, y, net)
         text(TP_NAME.get(net, net), x, y + 1.7, 0.9)
-    for i, (name, obd) in enumerate(J1_NAMES):
-        text(name, J1_X + 3.5 * i, TERM_Y + 3.6, 0.8)
-        text(f"{name} = OBD {obd}", J1_X + 8.75, 9.0 - 2.4 * i, 1.6, back=True)
-    for i, name in enumerate(J2_NAMES):
-        text(name, J2_X + 3.5 * i, TERM_Y + 3.6, 0.8)
-        text(name, J2_X + 3.5 * i, -14.0, 0.8, back=True)
-    text("SAAB LINK", 0, 18.0, 4.0, back=True)
-    text("REV A   ESP32-C6   BODY + ENGINE CAN", 0, 14.2, 1.2, back=True)
-    text("CAR CABLE", J1_X + 8.75, 11.2, 1.6, back=True)
-    for s, x, y in (("RESET", -17.0, 23.8), ("BOOT", -17.0, 9.2), ("USB", -34.0, 20.0), ("BODY BUS", 21.0, 18.0), ("ENGINE BUS", 21.0, 4.8),
-                    ("STATUS", -3.0, -22.0), ("BUS", 3.0, -22.0), ("120R", 30.0, -9.5)):
-        text(s, x, y, 1.0)
-
-    for i, name in enumerate(("3V3", "GND", "TX", "RX")):
-        text(name, 32.2, 22.8 - 2.54 * i, 0.8)
+    labels(text)
 
     def edge(shape):
         shape.SetLayer(pcbnew.Edge_Cuts)
