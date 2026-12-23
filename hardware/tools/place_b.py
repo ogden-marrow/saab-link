@@ -48,13 +48,13 @@ ANCHORS = {
     "U10": (-32.0, -16.5, -90), "U8": (-19.0, -16.5, -90), "U7": (-9.0, -16.5, -90), "U9": (1.0, -16.5, -90), "U11": (11.0, -16.5, -90),
     "D10": (-39.0, -23.6, 180), "D81": (-26.0, -23.6, 180), "D71": (-8.0, -23.6, 180), "D91": (3.0, -23.6, 180), "D19": (11.6, -23.6, 180),
     "U4": (-16.0, 27.25, 0), "J4": (-46.35, 17.0, -90), "U5": (-37.5, 17.0, 0), "SW1": (-32.5, 23.0, 0), "SW2": (-32.5, 11.0, 0),
-    "SW3": (14.5, 38.2, 180), "J6": (31.0, 31.0, 180), "J7": (46.3, 26.5, 90), "J5": (22.5, 18.0, 90),
+    "JP1": (14.5, 37.0, 0), "J6": (31.0, 31.0, 180), "J7": (46.3, 26.5, 90), "J5": (22.5, 18.0, 90),
     "U12": (-42.0, -9.0, 0), "U13": (-42.0, 2.0, 0), "D6": (20.6, 22.6, 0), "D18": (-28.5, 30.5, 0),
 }
 # decoupling and other parts whose nets alone do not say which pin they serve: ref -> the pin
 SERVES = {"C32": "U3.16", "C33": "U3.32", "C34": "U3.48", "C35": "U3.64", "C36": "U3.1", "C38": "U3.29", "C37": "U3.28", "C39": "U3.7",
           "C40": "U4.2", "C41": "U4.2", "C52": "U6.20", "C71": "U7.3", "C72": "U7.5", "C81": "U8.3", "C82": "U8.5", "C91": "U9.3", "C92": "U9.5",
-          "C100": "U10.5", "C110": "U11.3", "C111": "U11.7", "C120": "U12.2", "C121": "U13.8", "C140": "J6.4", "C30": "Y1.1", "C31": "Y1.3"}
+          "C100": "U10.5", "C110": "U11.8", "C111": "U11.2", "C120": "U12.2", "C121": "U13.8", "C140": "J6.4", "C30": "Y1.1", "C31": "Y1.3"}
 GAP = 0.4           # mm added round every part so that tracks fit between them
 STEP = 0.25
 ESCAPE = {"U3": (2.6, 1.0), "U6": (1.2, 0.2)}  # mm kept clear round a chip for its tracks: by other parts, by its own decoupling
@@ -127,7 +127,7 @@ def autoplace(comps, padnet):
         put(ref, x, y, rot)
         if used.max() > max(before, 1):
             j, i = np.argwhere(used == used.max())[0]
-            if ref not in ("J4", "SW3", "U4"):  # these hang over the edge
+            if ref not in ("J4", "U4"):  # these hang over the edge
                 print("anchor overlap:", ref, round(gx[i], 1), round(gy[j], 1))
 
     ring, near = np.zeros_like(used), np.zeros_like(used)
@@ -211,7 +211,7 @@ def labels(text):
         text(name, J_X["J3"] + 3.5 * i, -22.0, 0.8, back=True)
     for i, name in enumerate(("3V3", "GND", "DIO", "CLK", "RST", "TX", "RX", "GND")):
         text(name, 22.5 + 2.54 * i, 15.6, 0.7)
-    for s, x, y in (("SEND", 14.5, 34.4), ("ON", 10.6, 34.4), ("OFF", 18.6, 34.4), ("RESET", -32.5, 26.6), ("BOOT", -32.5, 14.6), ("USB", -43.0, 23.6)):
+    for s, x, y in (("CUT = LISTEN", 14.5, 38.9), ("RESET", -32.5, 26.6), ("BOOT", -32.5, 14.6), ("USB", -43.0, 23.6)):
         text(s, x, y, 0.9)
 
 

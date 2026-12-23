@@ -70,11 +70,11 @@ BLOCKS = [
     ("OBD2 cable: every pin, in order", 15, 20, 110, 110), ("Fuse, surge and reverse protection", 115, 20, 230, 110),
     ("3.3 V supply, always on", 235, 20, 415, 110), ("5 V supply, off until the car processor asks", 420, 20, 600, 110),
     ("Car processor", 15, 115, 260, 270), ("Radio processor: Bluetooth and Wi-Fi", 265, 115, 430, 270),
-    ("USB", 435, 115, 600, 190), ("Send lock: switch closed AND firmware still kicking, or nothing leaves the board", 435, 195, 820, 270),
+    ("USB", 435, 115, 600, 190), ("Send lock: nothing leaves the board unless firmware keeps kicking", 435, 195, 820, 270),
     ("Battery, inputs and pins 8, 9 (listen only)", 605, 20, 820, 190),
     ("CAN A, pins 6 and 14", 15, 275, 130, 345), ("CAN B, pins 3 and 11", 135, 275, 250, 345), ("CAN C, pins 12 and 13", 255, 275, 370, 345),
     ("Single-wire CAN, pin 1", 375, 275, 600, 345), ("K-line and L-line, pins 7 and 15", 605, 275, 820, 410),
-    ("J1850, pins 2 and 10: footprints only, not fitted", 15, 350, 370, 480), ("Outputs, card, expansion, lights", 375, 350, 600, 480)]
+    ("J1850, pins 2 and 10: footprints only, not fitted", 15, 350, 370, 480), ("Outputs, lights. Card and Qwiic sockets not fitted", 375, 350, 600, 480)]
 
 PARTS = [
     ("J1", "Connector:Screw_Terminal_01x08", "OBD2 1-8", TERM8, "C7470122",
@@ -128,7 +128,7 @@ PARTS = [
     R("R44", "5.1k", "C25905", "CC1", "GND", 545, 155), R("R45", "5.1k", "C25905", "CC2", "GND", 560, 155), schottky("D3", "VIN", "VBUS", 585, 155),
 
     # send lock. Every transmit line leaves through U6, whose outputs float while TX_OFF is high; pulls then hold each bus idle.
-    # TX_KICK must keep toggling from software: a level, high or low, lets C51 drain in about 10 ms. SW3 breaks the same path by hand
+    # TX_KICK must keep toggling from software: a level, high or low, lets C51 drain in about 10 ms. JP1 is closed as made; cut it and the board can only listen
     ("U6", "74xx:74HC245", "74HC245D", "Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm", "C5625",
      {"1": "+3V3", "2": "CANA_TX", "3": "CANB_TX", "4": "CANC_TX", "5": "SW_TX", "6": "K_TX", "7": "L_TX", "8": "J_P_TX", "9": "J_N_TX",
       "10": "GND", "11": "J_N_G", "12": "J_P_G", "13": "L_G", "14": "K_TX_G", "15": "SW_TX_G", "16": "CANC_TX_G", "17": "CANB_TX_G",
@@ -137,7 +137,7 @@ PARTS = [
     C("C50", "100n", "C1525", "TX_KICK", "PUMP", 590, 235), schottky("D4", "PUMP", "GND", 615, 245), schottky("D5", "TX_ARM", "PUMP", 640, 225),
     r100n("C51", "TX_ARM", 665, 235), R("R51", "100k", "C25741", "TX_ARM", "GND", 685, 235),
     ("Q2", "Transistor_FET:Q_NMOS_GSD", "AO3400A", SOT23, "C20917", {"1": "TX_ARM", "2": "GND", "3": "TX_ON"}, 715, 235),
-    ("SW3", "Switch:SW_SPDT", "SEND ON/OFF", "Button_Switch_SMD:SW_SPDT_Shouhan_MSK12C02", "C431540", {"1": None, "2": "TX_ON", "3": "TX_OFF"}, 755, 235),
+    ("JP1", "Jumper:SolderJumper_2_Bridged", "cut = listen only", "Jumper:SolderJumper-2_P1.3mm_Bridged_RoundedPad1.0x1.5mm", "", {"1": "TX_ON", "2": "TX_OFF"}, 755, 235),
     R("R52", "1k", "C11702", "+3V3", "LED3_A", 785, 225), ("D6", "Device:LED", "yellow", "LED_SMD:LED_0603_1608Metric", "C89811", {"1": "TX_OFF", "2": "LED3_A"}, 805, 225),
 
     # 14.4 V reads 2.60 V, 10 uA drain. Pins 8 and 9: 0-19 V
@@ -162,10 +162,15 @@ PARTS = [
     ("L3", "Device:L", "47u", "Inductor_SMD:L_Sunlord_SWPA3015S", "C83435", {"1": "SW_CANH", "2": "SW_BUS"}, 520, 300),
     R("R106", "1k", "C11702", "SW_CANH", "SW_BUS", 540, 300), C("C102", "100p", "C1546", "SW_BUS", "GND", 520, 330), clamp("D10", "SW_BUS", "SW_BUS", 575, 320),
 
-    # K and L. The 500 ohm pull-ups a tester must supply are switched, so an idle board does not hold the car's lines up
-    ("U11", "obd:L9637D", "L9637D", SOIC, "C153038", {"1": "K_RX", "2": None, "3": "+3V3", "4": "K_TX_G", "5": "GND", "6": "K_LINE", "7": "VIN", "8": "L_LINE"}, 645, 305),
-    r100n("C110", "+3V3", 690, 300), C("C111", "100n_50V", "C14663", "VIN", "GND", 706, 300, C6), clamp("D19", "K_LINE", "L_LINE", 735, 310),
-    r10k("R110", "+3V3", "K_TX_G", 690, 335),
+    # K and L. The 500 ohm pull-ups a tester must supply are switched, so an idle board does not hold the car's lines up.
+    # Both transistors invert: a high transmit pin pulls the line low. Receive: K x 220/1220 against VIN x 100/1100, so the
+    # threshold is half the battery. U11 runs from +5V, which is off while the car sleeps; its open output is pulled to 3.3 V
+    nmos("Q12", "K_TX_G", "GND", "K_LINE", 625, 300), r10k("R110", "K_TX_G", "GND", 625, 325),
+    ("U11", "obd:LM393_SO8", "LM393", SOIC, "C7955",
+     {"1": "K_RX", "2": "K_REF", "3": "K_DIV", "4": "GND", "5": "GND", "6": "K_REF", "7": None, "8": "+5V"}, 700, 300),
+    R("R150", "1M", "C22935", "K_LINE", "K_DIV", 645, 300, R6), R("R151", "220k", "C22961", "K_DIV", "GND", 645, 330, R6),
+    R("R152", "1M", "C22935", "VIN", "K_REF", 662, 300, R6), R("R153", "100k", "C25741", "K_REF", "GND", 662, 330), r100n("C111", "K_REF", 676, 330),
+    r10k("R154", "+3V3", "K_RX", 725, 300), r100n("C110", "+5V", 725, 330), clamp("D19", "K_LINE", "L_LINE", 747, 310),
     nmos("Q3", "L_G", "GND", "L_LINE", 770, 305), r10k("R111", "L_G", "GND", 800, 305),
     nmos("Q4", "KL_ON", "GND", "KL_B2", 630, 355), r10k("R112", "KL_ON", "GND", 630, 390), R("R113", "4.7k", "C25900", "KL_B", "KL_B2", 660, 355),
     r10k("R114", "VIN", "KL_B", 680, 355), pnp("Q5", "MMBT2907A", "C7420352", "KL_B", "VIN", "KL_SW", 705, 360), schottky("D12", "KL_12V", "KL_SW", 735, 355),
@@ -199,7 +204,7 @@ PARTS = [
     R("R145", "1k", "C11702", "LED_RADIO", "LED1_A", 490, 445), ("D18", "Device:LED", "red", "LED_SMD:LED_0603_1608Metric", "C2286", {"1": "GND", "2": "LED1_A"}, 520, 445),
 ]
 FLAGS = [("GND", 25, 100), ("BAT_12V", 125, 95), ("VIN", 220, 95), ("VBUS", 590, 180), ("+3V3", 405, 100), ("+5V", 575, 100), ("VDDA", 250, 180), ("KL_12V", 815, 400)]
-NOT_FITTED = {"J1", "J2", "J3", "J5", "U12", "U13", "C120", "C121", "Q6", "Q7", "Q8", "Q9", "D13", "D14", "D15"} | {f"R{n}" for n in range(120, 138)}
+NOT_FITTED = {"J1", "J2", "J3", "J5", "J6", "J7", "U12", "U13", "C120", "C121", "Q6", "Q7", "Q8", "Q9", "D13", "D14", "D15"} | {f"R{n}" for n in range(120, 138)}
 
 if __name__ == "__main__":
     refs = [p[0] for p in PARTS]
