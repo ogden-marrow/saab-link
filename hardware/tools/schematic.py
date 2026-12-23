@@ -12,7 +12,7 @@ NS = uuid.UUID("5aab0000-0000-4000-8000-000000000093")
 R4, R6, C4, C6 = (f"{k}_SMD:{k[0]}_{s}Metric" for k, s in
                   (("Resistor", "0402_1005"), ("Resistor", "0603_1608"), ("Capacitor", "0402_1005"), ("Capacitor", "0603_1608")))
 SOIC, SOT23 = "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm", "Package_TO_SOT_SMD:SOT-23"
-TERM = "TerminalBlock_Degson:TerminalBlock_Degson_DG250-3.5-06P_1x06_P3.50mm_45Degree"
+TERM = "obd:Terminal_3.5mm_6P_EitherRow"  # pin 1 fits in either row, whichever way the staggered legs run
 
 
 def R(ref, val, lcsc, a, b, x, y, fp=R4):

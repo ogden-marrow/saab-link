@@ -7,4 +7,5 @@ hardware/*-backups/
 hardware/**/*.kicad_prl
 hardware/fp-info-cache
 hardware/fab/gerbers/
-hardware/~*.lck
+hardware/rev-b/fab/gerbers/
+hardware/**/~*.lck

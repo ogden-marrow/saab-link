@@ -4,7 +4,7 @@ import sys
 
 import pcbnew
 
-HEIGHT = {"TerminalBlock": 12.5, "PinHeader": 11.5, "L_7.3": 4.6, "USB_C": 3.4, "SW_": 2.2, "SMA": 2.6, "SMB": 2.6}
+HEIGHT = {"Terminal_3.5mm": 12.5, "PinHeader": 11.5, "L_7.3": 4.6, "USB_C": 3.4, "SW_": 2.2, "SMA": 2.6, "SMB": 2.6}
 
 board = pcbnew.LoadBoard(sys.argv[1])
 mm = pcbnew.ToMM

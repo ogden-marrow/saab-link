@@ -125,6 +125,8 @@ OBD 16 ── fuse ── surge/reverse ── VIN ─┬─ 3.3 V, always on: b
 
 ## Layout
 
+![Top](board-b-top.png)
+
 100 × 80 mm, four layers, all parts on top: signals on the outer layers, ground on the second, 3.3 V on the third. OBD terminals along the bottom with their bus chips above them, supplies on the right, radio antenna at the top edge with no copper under it.
 
 The terminals have staggered legs, and their drawing leaves open which row pin 1 is in. Each way therefore has a hole in both rows, so either version fits.
@@ -142,33 +144,34 @@ LAYOUT=place_b python3 tools/route.py rev-b/obd-b.kicad_pcb 8 2500
 
 ## Parts
 
-Of 56 different parts, 41 are on JLCPCB's Basic or Preferred lists. The other 15 are Extended, two of them terminals soldered by hand. Local database of 2026-12-18; recheck before ordering.
+Of 56 different parts, 41 are on JLCPCB's Basic or Preferred lists. The other 15 are Extended, two of them terminals soldered by hand. JLCPCB stock and prices of 2026-12-23; recheck before ordering.
 
 | Extended part | Number | Stock | Each |
 |---|---|---|---|
-| MX250-3.5-08P-B (8-way terminal) | C7470122 | 565 | $0.43 |
-| 1812L050/60GR | C19078719 | 107,430 | $0.06 |
-| TPS54360BDDAR | C524806 | 58,931 | $0.76 |
-| CYH74-33UH | C2879696 | 10,078 | $0.20 |
-| STM32G474RBT3 | C1235414 | 4,583 | $4.06 |
-| ESP32-C6-WROOM-1-N8 | C5366877 | not in the database |  |
-| TYPE-C-31-M-12 | C165948 | 367,975 | $0.19 |
-| MSK12C02 | C431540 | 206,716 | $0.06 |
-| MX250A-3.50-6P-11 | C55238956 | 300 | $0.30 |
-| TJA1051T/3/1J | C38695 | 287,875 | $0.58 |
-| NCV7356D1R2G | C235992 | 593 | $2.53 |
-| SWPA3015S470MT | C83435 | 11,366 | $0.04 |
-| E-L9637D013TR | C153038 | 2,646 | $1.73 |
-| DM3AT-SF-PEJM5 | C114218 | 16,676 | $1.40 |
-| SM04B-SRSS-TB(LF)(SN) | C160404 | 60,891 | $0.22 |
+| MX250-3.5-08P-B (8-way terminal) | C7470122 | 1,112 | $0.43 |
+| 1812L050/60GR | C19078719 | 84,684 | $0.06 |
+| TPS54360BDDAR | C524806 | 29,937 | $0.73 |
+| CYH74-33UH | C2879696 | 8,810 | $0.20 |
+| STM32G474RBT3 | C1235414 | 5,337 | $4.03 |
+| ESP32-C6-WROOM-1-N8 | C5366877 | 3,086 | $4.31 |
+| TYPE-C-31-M-12 | C165948 | 190,600 | $0.19 |
+| MSK12C02 | C431540 | 223,834 | $0.05 |
+| MX250A-3.50-6P-11 | C55238956 | 355 | $0.29 |
+| TJA1051T/3/1J | C38695 | 135,961 | $0.54 |
+| NCV7356D1R2G | C235992 | 2,439 | $2.29 |
+| SWPA3015S470MT | C83435 | 2,966 | $0.04 |
+| E-L9637D013TR | C153038 | 7,241 | $1.72 |
+| DM3AT-SF-PEJM5 | C114218 | 1,902 | $1.38 |
+| SM04B-SRSS-TB(LF)(SN) | C160404 | 56,146 | $0.23 |
 
-Parts come to about $18 a board plus the ESP32 module, before the board, assembly and fees. The scarcest is the 6-way terminal, then the 8-way terminal (two per board) and the NCV7356.
+Parts come to about $20 a board including the ESP32 module, before the board, assembly and fees. Everything is in stock. The scarcest are the terminals, then the microSD socket and the NCV7356.
 
 ## Before ordering
 
-1. Check every new package against its datasheet drawing, and its rotation in JLCPCB's preview.
-2. Make the fabrication files; `fab.sh` only does rev A so far.
-3. Record the P-bus with a USB CAN adapter in listen-only mode on pins 6 and 14 (#18). This needs no board and can happen any time.
+1. Look over JLCPCB's placement preview. Done so far: every fitted part's pads, rotation and pin names match EasyEDA's footprint for the same part number, which JLCPCB uses. The 6-way terminal has no such data.
+2. Record the P-bus with a USB CAN adapter in listen-only mode on pins 6 and 14 (#18). This needs no board and can happen any time.
+
+Fabrication files: `hardware/tools/fab.sh rev-b/obd-b` writes `hardware/rev-b/fab/`. The terminals and J5 are soldered by hand; the J1850 parts are left off.
 
 The schematic is generated: edit `hardware/tools/rev_b.py`, run it, then open `hardware/rev-b/obd-b.kicad_sch`.
 
